@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ჯავშანი და კონტაქტი — Bashara Mperformance</title>
+<meta name="description" content="დაჯავშნე ვიზიტი WhatsApp-ით. მცხეთა, ტელეფონი +995 571 08 99 88, სამუშაო საათები და ხშირად დასმული კითხვები.">
+<link rel="icon" href="assets/img/logo-badge.jpg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="header" id="top">
+  <div class="wrap header__in">
+    <a class="logo" href="index.html" aria-label="Bashara Mperformance"><img src="assets/img/logo-wordmark.png" alt="Bashara Mperformance" width="150" height="40"></a>
+    <nav class="nav" id="nav" aria-label="მთავარი მენიუ">
+      <a href="index.html">მთავარი</a>
+      <a href="services.html">სერვისები</a>
+      <a href="results.html">შედეგები</a>
+      <a href="guide.html">გზამკვლევი</a>
+      <a href="contact.html" aria-current="page">კონტაქტი</a>
+      <a class="btn btn--blue nav__cta" href="contact.html#booking">დაჯავშნე ვიზიტი</a>
+    </nav>
+    <div class="header__right">
+      <a class="header__phone" href="tel:+995571089988">+995&nbsp;571&nbsp;08&nbsp;99&nbsp;88</a>
+      <a class="btn btn--blue btn--sm" href="contact.html#booking">დაჯავშნე</a>
+      <button class="burger" id="burger" aria-label="მენიუ" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<section class="section section--alt" id="booking">
+  <div class="wrap booking">
+    <div class="booking__text">
+      <span class="kicker"><i class="mstripe"></i>ჯავშანი</span>
+      <h2>🚀 BMW კეთდება აქ!</h2>
+      <p class="muted">შეავსე ფორმა — მოთხოვნა WhatsApp-ით გაიგზავნება და დაგიკავშირდებით.</p>
+      <ul class="contact-mini">
+        <li><span>ტელეფონი</span><a href="tel:+995571089988">+995&nbsp;571&nbsp;08&nbsp;99&nbsp;88</a></li>
+        <li><span>სამუშაო საათები</span><b>ოთხ–კვ: 12:00–21:00</b></li>
+        <li><span>ორშ–სამ</span><b>12:00–21:00 (გამონაკლის შემთხვევებში)</b></li>
+      </ul>
+      <p class="info">ვიზიტის დაჯავშნა სავალდებულოა.</p>
+    </div>
+    <form class="form" id="bookingForm" novalidate>
+      <div class="row2">
+        <label>სახელი<input name="first" required autocomplete="given-name"></label>
+        <label>გვარი<input name="last" required autocomplete="family-name"></label>
+      </div>
+      <label>ტელეფონი<input name="phone" type="tel" required autocomplete="tel" placeholder="+995 5__ __ __ __"></label>
+      <label>შენი BMW<select name="model" id="modelSelect" required><option value="">აირჩიეთ თქვენი მოდელი...</option></select></label>
+      <fieldset><legend>სერვისები <small>(შეგიძლიათ აირჩიოთ რამდენიმე)</small></legend>
+        <div class="checks2">
+          <label class="cbox"><input type="checkbox" name="svc" value="ძრავის ტიუნინგი"><span>ძრავის ტიუნინგი</span></label>
+          <label class="cbox"><input type="checkbox" name="svc" value="გადაცემათა ტიუნინგი"><span>გადაცემათა ტიუნინგი</span></label>
+          <label class="cbox"><input type="checkbox" name="svc" value="BMW კოდირება"><span>BMW კოდირება</span></label>
+          <label class="cbox"><input type="checkbox" name="svc" value="BMW სერვისი"><span>BMW სერვისი</span></label>
+          <label class="cbox"><input type="checkbox" name="svc" value="კონსულტაცია"><span>კონსულტაცია</span></label>
+        </div>
+      </fieldset>
+      <label>შენი მიზანი<textarea name="goal" rows="3" placeholder="მაგ.: Stage 1 + xHP, ყოველდღიური სვლა"></textarea></label>
+      <p class="form__error" id="formError" hidden>გთხოვთ, შეავსოთ სახელი, გვარი, ტელეფონი და მოდელი.</p>
+      <button class="btn btn--blue btn--wide" type="submit">🚀 გაგზავნე მოთხოვნა!</button>
+      <p class="form__hint">ღილაკი გახსნის WhatsApp-ს შევსებული ტექსტით ნომერზე +995 571 08 99 88.</p>
+    </form>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="wrap faq">
+    <div><span class="kicker"><i class="mstripe"></i>კითხვები</span><h2>ხშირად დასმული კითხვები</h2></div>
+    <div class="faq__list">
+      <details open><summary>საჭიროა თუ არა წინასწარი ჯავშანი?</summary><p>დიახ, ვიზიტის დაჯავშნა სავალდებულოა. დაგვირეკე ან შეავსე ჯავშნის ფორმა.</p></details>
+      <details><summary>რომელ BMW-ებზე მუშაობთ?</summary><p>ძირითადად BMW F და G სერიაზე, N და B ტიპის ძრავებით (მაგ. N20, N55, S55, N63, S63, B48, B58, S58). სხვა მოდელზე შესაძლებლობა დასტურდება კონსულტაციაზე.</p></details>
+      <details><summary>რა ხელსაწყოებით კეთდება ტიუნინგი?</summary><p>ძრავისთვის — ინდივიდუალური მეპი, BM3, MHD და MGFlasher; გადაცემათა კოლოფისთვის — ინდივიდუალური ან xHP.</p></details>
+      <details><summary>რა ღირს Stage 1?</summary><p>მიმდინარე შეთავაზებით Stage 1 BMW F და G სერიისთვის — 300$, xHP გადაცემათა ტიუნინგი — 300$. სხვა სამუშაოების ღირებულება დგინდება კონსულტაციაზე.</p></details>
+      <details><summary>შეიძლება თუ არა ეკონომიურობაზე ორიენტირებული მეპი?</summary><p>დიახ, მოთხოვნის შემთხვევაში შესაძლებელია ნაკლები სიმძლავრე და მეტი ეკონომიურობა.</p></details>
+      <details><summary>მუშაობთ სპირტის ნარევზე?</summary><p>დიახ, კეთდება როგორც ბენზინის, ასევე სპირტის მოდიფიკაციები.</p></details>
+      <details><summary>სად მდებარეობთ?</summary><p>მცხეთაში. ზუსტი ლოკაცია — <a href="https://maps.app.goo.gl/zRcK6RTpjpMYLBC66" target="_blank" rel="noopener">Google Maps-ზე</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section section--alt" id="contact">
+  <div class="wrap"><div class="head"><div><span class="kicker"><i class="mstripe"></i>კონტაქტი</span><h2>გვესტუმრე მცხეთაში</h2></div><p class="muted">დაგვირეკე, მოგვწერე ან დაჯავშნე ვიზიტი — ვიზიტის დაჯავშნა სავალდებულოა.</p></div></div>
+  <div class="wrap contact">
+    <div class="contact__cards">
+      <a class="ccard" href="tel:+995571089988"><span>ტელეფონი</span><b>+995&nbsp;571&nbsp;08&nbsp;99&nbsp;88</b></a>
+      <a class="ccard" href="mailto:contact@bashara.ge"><span>ელ-ფოსტა</span><b>contact@bashara.ge</b><small>Basharamperformance@gmail.com</small></a>
+      <div class="ccard"><span>სამუშაო საათები</span><b>ოთხ–კვ: 12:00–21:00</b><small>ორშ–სამ: 12:00–21:00 (გამონაკლის შემთხვევებში)</small></div>
+      <a class="ccard" href="https://maps.app.goo.gl/zRcK6RTpjpMYLBC66" target="_blank" rel="noopener"><span>მისამართი</span><b>მცხეთა, საქართველო</b><small>ვიზიტის დაჯავშნა სავალდებულოა</small></a>
+    </div>
+    <a class="mapcard" href="https://maps.app.goo.gl/zRcK6RTpjpMYLBC66" target="_blank" rel="noopener">
+      <span class="mapcard__grid" aria-hidden="true"></span>
+      <span class="mapcard__pin" aria-hidden="true"></span>
+      <span class="mapcard__txt"><b>Bashara Mperformance</b><small>მცხეთა · 41.8387, 44.6990</small><em>გახსენი Google Maps-ში →</em></span>
+    </a>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap footer__in">
+    <div class="footer__brand"><a href="index.html"><img src="assets/img/logo-wordmark.png" alt="Bashara Mperformance" width="180" height="47"></a><p>BMWs Tuning Service In Georgia 🇬🇪<br>BMWs Get More Boost Here 📈</p></div>
+    <nav class="footer__nav"><a href="index.html">მთავარი</a><a href="services.html">სერვისები</a><a href="results.html">შედეგები</a><a href="guide.html">გზამკვლევი</a><a href="contact.html">კონტაქტი</a></nav>
+    <div class="socials">
+      <a href="https://www.facebook.com/BasharaMperformance" target="_blank" rel="noopener" aria-label="Facebook"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.6L14 1.5c-4 0-4.9 3-4.9 4.9v2.1H6.5v4h2.6V22.5h4.9V12.5h3.3l.4-4H14z"/></svg></a>
+      <a href="https://www.instagram.com/levan_basharuli" target="_blank" rel="noopener" aria-label="Instagram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>
+      <a href="https://www.tiktok.com/@basharamperformance" target="_blank" rel="noopener" aria-label="TikTok"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 2h-3.4v13.2a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V8.9a6.4 6.4 0 1 0 5.4 6.3V8.6a8.1 8.1 0 0 0 4.7 1.5V6.7a4.7 4.7 0 0 1-4.7-4.7z"/></svg></a>
+      <a href="https://wa.me/995571089988" target="_blank" rel="noopener" aria-label="WhatsApp"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg></a>
+    </div>
+  </div>
+  <div class="wrap footer__bottom"><span>© 2026 Bashara Mperformance. ყველა უფლება დაცულია.</span><span>მცხეთა, საქართველო</span></div>
+</footer>
+
+<script src="models.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
