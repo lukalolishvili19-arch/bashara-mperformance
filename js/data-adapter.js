@@ -402,6 +402,21 @@
           parent_id: null
         });
         c.categories = res.list;
+        // Keep homepage service cards in sync with top-level categories (same id + bullets).
+        if (!res.item.parent_id && Array.isArray(c.services)) {
+          var si = c.services.findIndex(function (s) {
+            return s.id === res.item.id && Array.isArray(s.bullets) && s.bullets.length;
+          });
+          if (si >= 0) {
+            c.services[si] = Object.assign({}, c.services[si], {
+              title: res.item.title,
+              description: res.item.subtitle || '',
+              number: res.item.number || c.services[si].number,
+              is_visible: res.item.is_visible !== false,
+              sort_order: res.item.sort_order != null ? res.item.sort_order : c.services[si].sort_order
+            });
+          }
+        }
         persistContent(c);
         return clone(res.item);
       });
