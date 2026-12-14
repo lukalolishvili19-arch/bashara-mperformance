@@ -386,7 +386,18 @@ body.modal-open{overflow:hidden}
 .pmodal__body{display:grid;grid-template-columns:1.05fr .95fr;gap:24px}
 .pmodal__media{display:grid;gap:10px}
 .pmodal__media img{width:100%;border-radius:14px;aspect-ratio:16/10;object-fit:cover;background:#0a0d18}
-.pmodal__video{width:100%;border-radius:14px;background:#000;max-height:360px}
+.plight{position:relative;border-radius:14px;overflow:hidden;background:#0a0d18;touch-action:pan-y}
+.plight__img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.plight__nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:12px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2}
+.plight__nav--prev{left:10px}
+.plight__nav--next{right:10px}
+.plight__nav:hover{background:rgba(63,180,255,.55)}
+.plight__dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;z-index:2}
+.plight__dot{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.35);cursor:pointer}
+.plight__dot.is-on{background:var(--blue)}
+@media (max-width:520px){
+  .plight__nav{width:36px;height:36px;font-size:22px}
+}
 .pmodal__info h3{font-family:var(--disp);font-size:28px;margin:10px 0 6px}
 .pmodal__info h4{font-size:15px;margin:16px 0 8px;color:var(--soft)}
 .pmodal__work{display:grid;gap:8px;margin-bottom:16px}

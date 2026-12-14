@@ -20,7 +20,39 @@
     return s.price + ' ' + cur;
   }
 
+  function projectImages(p) {
+    if (p && Array.isArray(p.images) && p.images.length) {
+      return p.images.map(function (img) {
+        if (typeof img === 'string') return { src: img, alt: '' };
+        return { src: img.src || img.url || '', alt: img.alt || '' };
+      }).filter(function (i) { return i.src; });
+    }
+    var out = [];
+    var seen = {};
+    var push = function (src, alt) {
+      if (!src || seen[src]) return;
+      seen[src] = true;
+      out.push({ src: src, alt: alt || '' });
+    };
+    if (p && p.cover_image) push(p.cover_image, '');
+    ((p && p.gallery) || []).forEach(function (g) {
+      if (typeof g === 'string') push(g, '');
+      else if (g) push(g.src || g.url, g.alt || '');
+    });
+    return out;
+  }
+
+  function projectCoverRef(p) {
+    var imgs = projectImages(p);
+    if (!imgs.length) return null;
+    var i = p && typeof p.cover === 'number' ? p.cover : 0;
+    if (i < 0 || i >= imgs.length) i = 0;
+    return imgs[i].src;
+  }
+
   function projectToLegacy(p) {
+    var images = projectImages(p);
+    var cover = projectCoverRef(p);
     return {
       id: p.id,
       model: p.title || ((p.car_make || '') + ' ' + (p.car_model || '')).trim(),
@@ -34,10 +66,10 @@
       t0_100: p.t0_100 != null ? p.t0_100 : null,
       t100_200: p.t100_200 != null ? p.t100_200 : null,
       quarterMile: p.quarterMile != null ? p.quarterMile : null,
-      photo: p.cover_image || null,
+      photo: cover,
       verified: !!p.verified,
-      gallery: p.gallery || [],
-      video: p.video || null,
+      images: images,
+      cover: typeof p.cover === 'number' ? p.cover : 0,
       description: p.description || '',
       year: p.year,
       raw: p
@@ -165,31 +197,42 @@
   function openModal(project) {
     var modal = ensureModal();
     var body = document.getElementById('projectModalBody');
-    var refs = [];
-    if (project.photo) refs.push(project.photo);
-    (project.gallery || []).forEach(function (g) {
-      if (refs.indexOf(g) < 0) refs.push(g);
-    });
+    var imgsMeta = (project.images && project.images.length)
+      ? project.images.slice()
+      : (project.photo ? [{ src: project.photo, alt: '' }] : []);
+    var start = typeof project.cover === 'number' ? project.cover : 0;
+    if (start < 0 || start >= imgsMeta.length) start = 0;
 
     var resolveAll = (D && D.resolveUrl)
-      ? Promise.all(refs.map(function (r) { return D.resolveUrl(r).then(function (u) { return { ref: r, url: u }; }); }))
-      : Promise.resolve(refs.map(function (r) { return { ref: r, url: r }; }));
+      ? Promise.all(imgsMeta.map(function (img) {
+          return D.resolveUrl(img.src).then(function (u) {
+            return { src: img.src, alt: img.alt || '', url: u };
+          });
+        }))
+      : Promise.resolve(imgsMeta.map(function (img) {
+          return { src: img.src, alt: img.alt || '', url: img.src };
+        }));
 
-    var videoP = (project.video && D && D.resolveUrl)
-      ? D.resolveUrl(project.video)
-      : Promise.resolve(project.video || null);
+    resolveAll.then(function (resolved) {
+      var imgs = resolved.filter(function (x) { return x.url; });
+      var idx = imgs.length ? Math.min(start, imgs.length - 1) : 0;
 
-    Promise.all([resolveAll, videoP]).then(function (pair) {
-      var imgs = pair[0].filter(function (x) { return x.url; });
-      var videoUrl = pair[1];
-      var gallery = imgs.map(function (x) {
-        return '<img src="' + esc(x.url) + '" alt="" loading="lazy">';
-      }).join('');
-      var video = videoUrl
-        ? '<video class="pmodal__video" controls preload="none" src="' + esc(videoUrl) + '"></video>'
-        : '';
+      function slideHtml() {
+        if (!imgs.length) {
+          return '<div class="photo photo--card"><div class="photo__stripe"></div><div class="photo__label"><b>ფოტო</b><span>' + CONCEPT + '</span></div></div>';
+        }
+        return '<div class="plight" data-idx="' + idx + '">' +
+          '<button type="button" class="plight__nav plight__nav--prev" aria-label="წინა"' + (imgs.length < 2 ? ' hidden' : '') + '>‹</button>' +
+          '<img class="plight__img" src="' + esc(imgs[idx].url) + '" alt="' + esc(imgs[idx].alt || project.model || '') + '">' +
+          '<button type="button" class="plight__nav plight__nav--next" aria-label="შემდეგი"' + (imgs.length < 2 ? ' hidden' : '') + '>›</button>' +
+          (imgs.length > 1 ? '<div class="plight__dots">' + imgs.map(function (_, i) {
+            return '<button type="button" class="plight__dot' + (i === idx ? ' is-on' : '') + '" data-go="' + i + '" aria-label="სურათი ' + (i + 1) + '"></button>';
+          }).join('') + '</div>' : '') +
+        '</div>';
+      }
+
       body.innerHTML =
-        '<div class="pmodal__media">' + (gallery || '<div class="photo photo--card"><div class="photo__stripe"></div><div class="photo__label"><b>ფოტო</b><span>' + CONCEPT + '</span></div></div>') + video + '</div>' +
+        '<div class="pmodal__media">' + slideHtml() + '</div>' +
         '<div class="pmodal__info">' +
           '<span class="kicker"><i class="mstripe"></i>შესრულებული სამუშაოები</span>' +
           '<h3>' + esc(project.model) + '</h3>' +
@@ -200,6 +243,47 @@
           '<div class="hp"><div><span>სტოკი</span><b>' + val(project.hpStock, 'ც.ძ.') + '</b></div><em>→</em><div><span>ტიუნინგი</span><b class="blue">' + val(project.hpTuned, 'ც.ძ.') + '</b></div></div>' +
           '<dl class="metrics"><div><dt>0-100</dt><dd>' + val(project.t0_100, 'წმ') + '</dd></div><div><dt>100-200</dt><dd>' + val(project.t100_200, 'წმ') + '</dd></div><div><dt>1/4 მილი</dt><dd>' + val(project.quarterMile, 'წმ') + '</dd></div></dl>' +
         '</div>';
+
+      function go(n) {
+        if (!imgs.length) return;
+        idx = (n + imgs.length) % imgs.length;
+        var root = body.querySelector('.plight');
+        if (!root) return;
+        root.setAttribute('data-idx', String(idx));
+        var imgEl = root.querySelector('.plight__img');
+        if (imgEl) {
+          imgEl.src = imgs[idx].url;
+          imgEl.alt = imgs[idx].alt || project.model || '';
+        }
+        root.querySelectorAll('.plight__dot').forEach(function (d, i) {
+          d.classList.toggle('is-on', i === idx);
+        });
+      }
+
+      var media = body.querySelector('.pmodal__media');
+      if (media && imgs.length > 1) {
+        media.addEventListener('click', function (e) {
+          if (e.target.closest('.plight__nav--prev')) go(idx - 1);
+          else if (e.target.closest('.plight__nav--next')) go(idx + 1);
+          else if (e.target.closest('.plight__dot')) {
+            var goIdx = Number(e.target.closest('.plight__dot').getAttribute('data-go'));
+            if (!isNaN(goIdx)) go(goIdx);
+          }
+        });
+        var touchX = null;
+        media.addEventListener('touchstart', function (e) {
+          touchX = e.changedTouches[0].clientX;
+        }, { passive: true });
+        media.addEventListener('touchend', function (e) {
+          if (touchX == null) return;
+          var dx = e.changedTouches[0].clientX - touchX;
+          touchX = null;
+          if (Math.abs(dx) < 40) return;
+          if (dx < 0) go(idx + 1);
+          else go(idx - 1);
+        }, { passive: true });
+      }
+
       modal.classList.remove('hidden');
       document.body.classList.add('modal-open');
     });

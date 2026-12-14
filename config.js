@@ -10,8 +10,11 @@ window.BASHARA_CONFIG = {
   /* Local admin has no password gate. Set true only after remote auth is wired. */
   REQUIRE_AUTH: false,
 
-  /* Max video upload size (bytes) for admin media uploads */
+  /* Max video upload size (bytes) for admin media uploads (guides/posts — not projects) */
   MAX_VIDEO_BYTES: 50 * 1024 * 1024,
+
+  /* Max image file size before compress for project gallery uploads (bytes) */
+  MAX_PROJECT_IMAGE_BYTES: 5 * 1024 * 1024,
 
   /* Max image edge length after client-side compress (px) */
   MAX_IMAGE_PX: 1920,

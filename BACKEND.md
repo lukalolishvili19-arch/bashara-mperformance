@@ -39,10 +39,11 @@ Local mode (`ADAPTER: 'local'`) reads `data/content.json`, stores admin edits in
 | `title` | string | Card title |
 | `description` | string | Short text |
 | `work_done` | string[] | List of work items |
-| `cover_image` | string \| null | Public URL or storage path |
-| `gallery` | string[] | Image URLs |
-| `video` | string \| null | Video URL |
+| `images` | `{src, alt}[]` | Project gallery (images only; JPG/PNG/WEBP) |
+| `cover` | number | Index into `images` for card cover (default `0`) |
 | `is_published` | boolean | Public only when `true` |
+
+> Legacy `cover_image` / `gallery` / `video` are migrated on load: images kept, video dropped. Projects are **image-only**.
 | `sort_order` | number | Ascending |
 | `created_at` | ISO string | |
 

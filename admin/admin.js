@@ -688,24 +688,63 @@
     }).then(function () { toast('დაემატა'); return renderServices(); }).catch(function (err) { toast(err.message, 'err'); });
   });
 
-  /* ---------- projects ---------- */
-  function mediaThumb(url, kind) {
-    if (!url) return '<span>ფოტო არაა</span>';
-    if (kind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(url) || (url.indexOf('blob:') === 0 && false)) {
-      return '<video src="' + esc(url) + '" muted></video>';
-    }
-    return '<img src="' + esc(url) + '" alt="" loading="lazy">';
+  /* ---------- projects (images only) ---------- */
+  var PROJECT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  var PROJECT_IMAGE_MAX = (window.BASHARA_CONFIG && window.BASHARA_CONFIG.MAX_PROJECT_IMAGE_BYTES) || (5 * 1024 * 1024);
+  var PROJECT_IMAGE_ERR = 'აქ მხოლოდ სურათის ატვირთვაა შესაძლებელი (JPG, PNG, WEBP)';
+
+  function projectCoverSrc(p) {
+    var images = (p && p.images) || [];
+    if (!images.length) return null;
+    var i = typeof p.cover === 'number' ? p.cover : 0;
+    if (i < 0 || i >= images.length) i = 0;
+    return images[i] && images[i].src ? images[i].src : null;
+  }
+
+  function isProjectImageFile(file) {
+    if (!file) return false;
+    if (PROJECT_IMAGE_TYPES.indexOf(file.type) >= 0) return true;
+    return /\.(jpe?g|png|webp)$/i.test(file.name || '');
+  }
+
+  function showProjectVideoMigrationNotice() {
+    var host = document.getElementById('tab-cars');
+    if (!host) return;
+    var old = host.querySelector('.proj-video-notice');
+    if (old) old.remove();
+    var titles = [];
+    try { titles = JSON.parse(sessionStorage.getItem('bashara_proj_video_dropped') || '[]'); } catch (e) { titles = []; }
+    var shown = false;
+    try { shown = sessionStorage.getItem('bashara_proj_video_notice_shown') === '1'; } catch (e) { /* ignore */ }
+    if (!titles.length || shown) return;
+    var box = document.createElement('div');
+    box.className = 'proj-video-notice';
+    box.innerHTML = '<strong>ვიდეო ამოღებულია.</strong> შემდეგ პროექტებში ვიდეო აღარ ინახება (სურათები დარჩა): ' +
+      esc(titles.join(', ')) +
+      ' <button type="button" class="btn btn--sm btn--line js-dismiss-video-notice">გასაგებია</button>';
+    var top = host.querySelector('.topbar');
+    if (top && top.nextSibling) host.insertBefore(box, top.nextSibling);
+    else host.insertBefore(box, host.firstChild);
+    box.querySelector('.js-dismiss-video-notice').onclick = function () {
+      try {
+        sessionStorage.setItem('bashara_proj_video_notice_shown', '1');
+        sessionStorage.removeItem('bashara_proj_video_dropped');
+      } catch (e) { /* ignore */ }
+      box.remove();
+    };
   }
 
   function renderProjects() {
+    showProjectVideoMigrationNotice();
     return D.getProjects().then(function (list) {
+      showProjectVideoMigrationNotice();
       var grid = document.getElementById('projectsGrid');
       if (!list.length) {
         grid.innerHTML = '<p class="muted">ავტომობილები ჯერ არ არის.</p>';
         return;
       }
       return Promise.all(list.map(function (p) {
-        return resolve(p.cover_image).then(function (cover) {
+        return resolve(projectCoverSrc(p)).then(function (cover) {
           return '<article class="pcard" data-id="' + esc(p.id) + '">' +
             '<div class="pcard__media">' + (cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy">' : 'ფოტო არაა') + '</div>' +
             '<div class="pcard__body">' +
@@ -754,11 +793,11 @@
   });
 
   function openProjectModal(id) {
-    Promise.all([
-      id ? D.getProjects().then(function (list) { return list.find(function (p) { return p.id === id; }) || null; }) : Promise.resolve(null),
-      D.getMediaLibrary()
-    ]).then(function (pair) {
-      var p = pair[0] || {
+    (id
+      ? D.getProjects().then(function (list) { return list.find(function (p) { return p.id === id; }) || null; })
+      : Promise.resolve(null)
+    ).then(function (found) {
+      var p = found || {
         id: '',
         car_make: 'BMW',
         car_model: '',
@@ -766,9 +805,8 @@
         title: '',
         description: '',
         work_done: [],
-        cover_image: null,
-        gallery: [],
-        video: null,
+        images: [],
+        cover: 0,
         is_published: false,
         sort_order: 99,
         chassis: '',
@@ -777,141 +815,239 @@
         stage: null,
         verified: false
       };
-      var media = (pair[1] || []).filter(function (m) { return m.kind === 'image' || (m.type || '').indexOf('image/') === 0; });
-      var videos = (pair[1] || []).filter(function (m) { return m.kind === 'video' || (m.type || '').indexOf('video/') === 0; });
+      if (D.normalizeProject) p = D.normalizeProject(p);
+
+      var draftImages = (p.images || []).map(function (img) {
+        return { src: img.src, alt: img.alt || '', preview: null };
+      });
+      var draftCover = typeof p.cover === 'number' ? p.cover : 0;
+      if (draftCover >= draftImages.length) draftCover = 0;
 
       var workHtml = (p.work_done && p.work_done.length ? p.work_done : ['']).map(function (w) {
         return '<div class="work-row"><input type="text" class="js-work" value="' + esc(w) + '"><button type="button" class="btn btn--sm btn--danger js-work-del">×</button></div>';
       }).join('');
 
-      return Promise.all(media.map(function (m) {
-        return resolve(m.url).then(function (u) { return { m: m, u: u }; });
-      })).then(function (imgs) {
-        var gal = p.gallery || [];
-        var galleryHtml = imgs.map(function (item) {
-          var ref = item.m.url;
-          var checked = gal.indexOf(ref) >= 0 || gal.indexOf(item.m.id) >= 0;
-          var isCover = p.cover_image === ref || p.cover_image === item.m.id;
-          return '<label class="' + (isCover ? 'is-cover' : '') + '" title="' + esc(item.m.name) + '">' +
-            (item.u ? '<img src="' + esc(item.u) + '" alt="">' : '') +
-            '<input type="checkbox" class="js-gal" value="' + esc(ref) + '" data-id="' + esc(item.m.id) + '" ' + (checked ? 'checked' : '') + '>' +
-            '</label>';
-        }).join('') || '<p class="muted">სურათები ჯერ არ არის</p>';
-
-        var videoOpts = '<option value="">—</option>' + videos.map(function (v) {
-          return '<option value="' + esc(v.url) + '"' + (p.video === v.url || p.video === v.id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
-        }).join('');
-
-        modalRoot.innerHTML =
-          '<div class="modal" role="dialog" aria-modal="true">' +
-            '<div class="modal__box">' +
-              '<div class="modal__head"><h3>' + (p.id ? 'რედაქტირება' : 'ახალი ავტომობილი') + '</h3>' +
-              '<button type="button" class="btn btn--line btn--sm" id="modalClose">დახურვა</button></div>' +
-              '<form class="form-grid" id="projectForm">' +
-                '<div class="form-row">' +
-                  '<label>მარკა<input name="car_make" value="' + esc(p.car_make || '') + '" required></label>' +
-                  '<label>მოდელი<input name="car_model" value="' + esc(p.car_model || '') + '" required></label>' +
+      modalRoot.innerHTML =
+        '<div class="modal" role="dialog" aria-modal="true">' +
+          '<div class="modal__box">' +
+            '<div class="modal__head"><h3>' + (p.id ? 'რედაქტირება' : 'ახალი ავტომობილი') + '</h3>' +
+            '<button type="button" class="btn btn--line btn--sm" id="modalClose">დახურვა</button></div>' +
+            '<form class="form-grid" id="projectForm">' +
+              '<div class="form-row">' +
+                '<label>მარკა<input name="car_make" value="' + esc(p.car_make || '') + '" required></label>' +
+                '<label>მოდელი<input name="car_model" value="' + esc(p.car_model || '') + '" required></label>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<label>წელი<input type="number" name="year" value="' + (p.year != null ? p.year : '') + '"></label>' +
+                '<label>სათაური<input name="title" value="' + esc(p.title || '') + '"></label>' +
+              '</div>' +
+              '<label>აღწერა<textarea name="description">' + esc(p.description || '') + '</textarea></label>' +
+              '<div class="form-row">' +
+                '<label>შასი<input name="chassis" value="' + esc(p.chassis || '') + '"></label>' +
+                '<label>ძრავი<input name="engine" value="' + esc(p.engine || '') + '"></label>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<label>სერია<select name="series"><option value="F"' + (p.series === 'F' ? ' selected' : '') + '>F</option><option value="G"' + (p.series === 'G' ? ' selected' : '') + '>G</option><option value="E"' + (p.series === 'E' ? ' selected' : '') + '>E</option></select></label>' +
+                '<label>სტეიჯი<input type="number" name="stage" min="1" max="3" value="' + (p.stage != null ? p.stage : '') + '"></label>' +
+              '</div>' +
+              '<label>რიგი<input type="number" name="sort_order" value="' + (p.sort_order != null ? p.sort_order : 1) + '"></label>' +
+              '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:700;color:var(--soft);font-size:13px">შესრულებული სამუშაო</span><button type="button" class="btn btn--sm btn--line" id="addWork">+</button></div><div class="work-list" id="workList">' + workHtml + '</div></div>' +
+              '<div class="proj-imgs">' +
+                '<span class="proj-imgs__lab">სურათები</span>' +
+                '<p class="muted proj-imgs__hint">ატვირთე ერთი ან რამდენიმე სურათი. ★ – მთავარი სურათი.</p>' +
+                '<div class="drop proj-drop" id="projDrop" tabindex="0">' +
+                  '<p>გადმოაგდე სურათები აქ ან <button type="button" class="btn btn--sm btn--line" id="projPickBtn">აირჩიე ფაილები</button></p>' +
+                  '<p class="muted" style="font-size:12px;margin-top:6px">JPG, PNG, WEBP · მაქს. 5 მბ / სურათი</p>' +
+                  '<input type="file" id="projFileInput" accept="image/jpeg,image/png,image/webp" multiple hidden>' +
                 '</div>' +
-                '<div class="form-row">' +
-                  '<label>წელი<input type="number" name="year" value="' + (p.year != null ? p.year : '') + '"></label>' +
-                  '<label>სათაური<input name="title" value="' + esc(p.title || '') + '"></label>' +
-                '</div>' +
-                '<label>აღწერა<textarea name="description">' + esc(p.description || '') + '</textarea></label>' +
-                '<div class="form-row">' +
-                  '<label>შასი<input name="chassis" value="' + esc(p.chassis || '') + '"></label>' +
-                  '<label>ძრავი<input name="engine" value="' + esc(p.engine || '') + '"></label>' +
-                '</div>' +
-                '<div class="form-row">' +
-                  '<label>სერია<select name="series"><option value="F"' + (p.series === 'F' ? ' selected' : '') + '>F</option><option value="G"' + (p.series === 'G' ? ' selected' : '') + '>G</option><option value="E"' + (p.series === 'E' ? ' selected' : '') + '>E</option></select></label>' +
-                  '<label>სტეიჯი<input type="number" name="stage" min="1" max="3" value="' + (p.stage != null ? p.stage : '') + '"></label>' +
-                '</div>' +
-                '<label>რიგი<input type="number" name="sort_order" value="' + (p.sort_order != null ? p.sort_order : 1) + '"></label>' +
-                '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:700;color:var(--soft);font-size:13px">შესრულებული სამუშაო</span><button type="button" class="btn btn--sm btn--line" id="addWork">+</button></div><div class="work-list" id="workList">' + workHtml + '</div></div>' +
-                '<div><span style="font-weight:700;color:var(--soft);font-size:13px">გალერეა (მონიშნე; ყდა = პირველი მონიშნული ან დააჭირე ყდისთვის)</span><div class="gallery-pick" id="galPick">' + galleryHtml + '</div><p class="muted" style="font-size:12px;margin-top:6px">ყდის ასარჩევად დააწკაპუნე სურათს მარჯვენა ღილაკით ან გამოიყენე ღილაკი ქვემოთ.</p><button type="button" class="btn btn--sm btn--line" id="setCoverBtn">მონიშნული პირველი = ყდა</button></div>' +
-                '<label>ვიდეო<select name="video">' + videoOpts + '</select></label>' +
-                '<label class="chk"><input type="checkbox" name="is_published"' + (p.is_published ? ' checked' : '') + '> გამოქვეყნებული</label>' +
-                '<label class="chk"><input type="checkbox" name="verified"' + (p.verified ? ' checked' : '') + '> Bashara-ს სამუშაო</label>' +
-                '<div class="row-actions"><button type="submit" class="btn btn--blue">შენახვა</button><button type="button" class="btn btn--line" id="modalCancel">გაუქმება</button></div>' +
-              '</form>' +
-            '</div>' +
-          '</div>';
+                '<div class="proj-thumbs" id="projThumbs"></div>' +
+              '</div>' +
+              '<label class="chk"><input type="checkbox" name="is_published"' + (p.is_published ? ' checked' : '') + '> გამოქვეყნებული</label>' +
+              '<label class="chk"><input type="checkbox" name="verified"' + (p.verified ? ' checked' : '') + '> Bashara-ს სამუშაო</label>' +
+              '<div class="row-actions"><button type="submit" class="btn btn--blue">შენახვა</button><button type="button" class="btn btn--line" id="modalCancel">გაუქმება</button></div>' +
+            '</form>' +
+          '</div>' +
+        '</div>';
 
-        function close() { modalRoot.innerHTML = ''; }
+      function close() { modalRoot.innerHTML = ''; }
 
-        document.getElementById('modalClose').onclick = close;
-        document.getElementById('modalCancel').onclick = close;
-        modalRoot.querySelector('.modal').addEventListener('click', function (ev) {
-          if (ev.target.classList.contains('modal')) close();
-        });
-
-        document.getElementById('addWork').onclick = function () {
-          var row = document.createElement('div');
-          row.className = 'work-row';
-          row.innerHTML = '<input type="text" class="js-work" value=""><button type="button" class="btn btn--sm btn--danger js-work-del">×</button>';
-          document.getElementById('workList').appendChild(row);
-        };
-        document.getElementById('workList').addEventListener('click', function (ev) {
-          if (ev.target.classList.contains('js-work-del')) ev.target.closest('.work-row').remove();
-        });
-
-        document.getElementById('setCoverBtn').onclick = function () {
-          document.querySelectorAll('#galPick label').forEach(function (l) { l.classList.remove('is-cover'); });
-          var first = document.querySelector('#galPick .js-gal:checked');
-          if (first) first.closest('label').classList.add('is-cover');
-          else toast('ჯერ მონიშნე სურათი', 'err');
-        };
-
-        document.getElementById('galPick').addEventListener('contextmenu', function (ev) {
-          var lab = ev.target.closest('label');
-          if (!lab) return;
-          ev.preventDefault();
-          document.querySelectorAll('#galPick label').forEach(function (l) { l.classList.remove('is-cover'); });
-          lab.classList.add('is-cover');
-          var cb = lab.querySelector('.js-gal');
-          if (cb) cb.checked = true;
-        });
-
-        document.getElementById('projectForm').onsubmit = function (ev) {
-          ev.preventDefault();
-          var f = ev.target;
-          var work = Array.prototype.map.call(f.querySelectorAll('.js-work'), function (i) { return i.value.trim(); }).filter(Boolean);
-          var gallery = Array.prototype.map.call(f.querySelectorAll('.js-gal:checked'), function (i) { return i.value; });
-          var coverLab = f.querySelector('#galPick label.is-cover .js-gal');
-          var cover = coverLab ? coverLab.value : (gallery[0] || null);
-          var yearRaw = f.year.value.trim();
-          var stageRaw = f.stage.value.trim();
-          var payload = {
-            id: p.id || undefined,
-            car_make: f.car_make.value.trim(),
-            car_model: f.car_model.value.trim(),
-            year: yearRaw === '' ? null : Number(yearRaw),
-            title: f.title.value.trim() || (f.car_make.value.trim() + ' ' + f.car_model.value.trim()),
-            description: f.description.value.trim(),
-            work_done: work,
-            cover_image: cover,
-            gallery: gallery,
-            video: f.video.value || null,
-            is_published: f.is_published.checked,
-            sort_order: Number(f.sort_order.value) || 1,
-            chassis: f.chassis.value.trim(),
-            engine: f.engine.value.trim(),
-            series: f.series.value,
-            stage: stageRaw === '' ? null : Number(stageRaw),
-            verified: f.verified.checked,
-            created_at: p.created_at,
-            hpStock: p.hpStock != null ? p.hpStock : null,
-            hpTuned: p.hpTuned != null ? p.hpTuned : null,
-            t0_100: p.t0_100 != null ? p.t0_100 : null,
-            t100_200: p.t100_200 != null ? p.t100_200 : null,
-            quarterMile: p.quarterMile != null ? p.quarterMile : null
-          };
-          D.saveProject(payload).then(function () {
-            toast('შენახულია');
-            close();
-            return renderProjects();
-          }).catch(function (err) { toast(err.message, 'err'); });
-        };
+      document.getElementById('modalClose').onclick = close;
+      document.getElementById('modalCancel').onclick = close;
+      modalRoot.querySelector('.modal').addEventListener('click', function (ev) {
+        if (ev.target.classList.contains('modal')) close();
       });
+
+      document.getElementById('addWork').onclick = function () {
+        var row = document.createElement('div');
+        row.className = 'work-row';
+        row.innerHTML = '<input type="text" class="js-work" value=""><button type="button" class="btn btn--sm btn--danger js-work-del">×</button>';
+        document.getElementById('workList').appendChild(row);
+      };
+      document.getElementById('workList').addEventListener('click', function (ev) {
+        if (ev.target.classList.contains('js-work-del')) ev.target.closest('.work-row').remove();
+      });
+
+      var thumbs = document.getElementById('projThumbs');
+      var drop = document.getElementById('projDrop');
+      var fileInput = document.getElementById('projFileInput');
+      var dragFrom = null;
+
+      function paintThumbs() {
+        if (!draftImages.length) {
+          thumbs.innerHTML = '<p class="muted" style="font-size:13px">სურათები ჯერ არ არის.</p>';
+          return;
+        }
+        Promise.all(draftImages.map(function (img, i) {
+          if (img.preview) return Promise.resolve({ i: i, url: img.preview, img: img });
+          return resolve(img.src).then(function (url) { return { i: i, url: url, img: img }; });
+        })).then(function (rows) {
+          thumbs.innerHTML = rows.map(function (row) {
+            var isCover = row.i === draftCover;
+            return '<div class="proj-thumb' + (isCover ? ' is-cover' : '') + '" draggable="true" data-idx="' + row.i + '">' +
+              (row.url ? '<img src="' + esc(row.url) + '" alt="' + esc(row.img.alt || '') + '">' : '<span class="muted">…</span>') +
+              '<div class="proj-thumb__bar">' +
+                '<button type="button" class="proj-thumb__star js-cover" title="მთავარი სურათი" aria-label="მთავარი სურათი">' + (isCover ? '★' : '☆') + '</button>' +
+                '<button type="button" class="proj-thumb__x js-rm" title="წაშლა" aria-label="წაშლა">✕</button>' +
+              '</div>' +
+              (isCover ? '<span class="proj-thumb__badge">მთავარი</span>' : '') +
+            '</div>';
+          }).join('');
+        });
+      }
+
+      function acceptFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length) return;
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            if (!isProjectImageFile(file)) {
+              toast(PROJECT_IMAGE_ERR, 'err');
+              return;
+            }
+            if (file.size > PROJECT_IMAGE_MAX) {
+              toast('სურათი ძალიან დიდია (მაქს. 5 მბ). შეამცირე ზომა და სცადე თავიდან.', 'err');
+              return;
+            }
+            return D.uploadMedia(file, { kind: 'image' }).then(function (entry) {
+              draftImages.push({ src: entry.url, alt: '', preview: null });
+              if (draftImages.length === 1) draftCover = 0;
+              paintThumbs();
+            });
+          });
+        });
+        return chain.catch(function (err) { toast(err.message || 'ატვირთვა ვერ მოხერხდა', 'err'); });
+      }
+
+      document.getElementById('projPickBtn').onclick = function () { fileInput.click(); };
+      fileInput.addEventListener('change', function () {
+        acceptFiles(fileInput.files);
+        fileInput.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach(function (evName) {
+        drop.addEventListener(evName, function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          drop.classList.add('is-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(function (evName) {
+        drop.addEventListener(evName, function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (evName === 'dragleave') drop.classList.remove('is-over');
+        });
+      });
+      drop.addEventListener('drop', function (ev) {
+        drop.classList.remove('is-over');
+        acceptFiles(ev.dataTransfer && ev.dataTransfer.files);
+      });
+
+      thumbs.addEventListener('click', function (ev) {
+        var thumb = ev.target.closest('.proj-thumb');
+        if (!thumb) return;
+        var idx = Number(thumb.getAttribute('data-idx'));
+        if (ev.target.closest('.js-rm')) {
+          draftImages.splice(idx, 1);
+          if (draftCover === idx) draftCover = 0;
+          else if (draftCover > idx) draftCover -= 1;
+          if (draftCover >= draftImages.length) draftCover = 0;
+          paintThumbs();
+          return;
+        }
+        if (ev.target.closest('.js-cover')) {
+          draftCover = idx;
+          paintThumbs();
+        }
+      });
+
+      thumbs.addEventListener('dragstart', function (ev) {
+        var thumb = ev.target.closest('.proj-thumb');
+        if (!thumb) return;
+        dragFrom = Number(thumb.getAttribute('data-idx'));
+        thumb.classList.add('is-dragging');
+        ev.dataTransfer.setData('text/plain', String(dragFrom));
+      });
+      thumbs.addEventListener('dragend', function () {
+        thumbs.querySelectorAll('.is-dragging').forEach(function (el) { el.classList.remove('is-dragging'); });
+        dragFrom = null;
+      });
+      thumbs.addEventListener('dragover', function (ev) { ev.preventDefault(); });
+      thumbs.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        var target = ev.target.closest('.proj-thumb');
+        if (!target || dragFrom == null) return;
+        var to = Number(target.getAttribute('data-idx'));
+        if (to === dragFrom) return;
+        var coverSrc = draftImages[draftCover] && draftImages[draftCover].src;
+        var moved = draftImages.splice(dragFrom, 1)[0];
+        draftImages.splice(to, 0, moved);
+        if (coverSrc) {
+          var nix = draftImages.findIndex(function (img) { return img.src === coverSrc; });
+          draftCover = nix >= 0 ? nix : 0;
+        }
+        paintThumbs();
+      });
+
+      paintThumbs();
+
+      document.getElementById('projectForm').onsubmit = function (ev) {
+        ev.preventDefault();
+        var f = ev.target;
+        var work = Array.prototype.map.call(f.querySelectorAll('.js-work'), function (i) { return i.value.trim(); }).filter(Boolean);
+        var yearRaw = f.year.value.trim();
+        var stageRaw = f.stage.value.trim();
+        var payload = {
+          id: p.id || undefined,
+          car_make: f.car_make.value.trim(),
+          car_model: f.car_model.value.trim(),
+          year: yearRaw === '' ? null : Number(yearRaw),
+          title: f.title.value.trim() || (f.car_make.value.trim() + ' ' + f.car_model.value.trim()),
+          description: f.description.value.trim(),
+          work_done: work,
+          images: draftImages.map(function (img) { return { src: img.src, alt: img.alt || '' }; }),
+          cover: draftImages.length ? draftCover : 0,
+          is_published: f.is_published.checked,
+          sort_order: Number(f.sort_order.value) || 1,
+          chassis: f.chassis.value.trim(),
+          engine: f.engine.value.trim(),
+          series: f.series.value,
+          stage: stageRaw === '' ? null : Number(stageRaw),
+          verified: f.verified.checked,
+          created_at: p.created_at,
+          hpStock: p.hpStock != null ? p.hpStock : null,
+          hpTuned: p.hpTuned != null ? p.hpTuned : null,
+          t0_100: p.t0_100 != null ? p.t0_100 : null,
+          t100_200: p.t100_200 != null ? p.t100_200 : null,
+          quarterMile: p.quarterMile != null ? p.quarterMile : null
+        };
+        D.saveProject(payload).then(function () {
+          toast('შენახულია ✓');
+          close();
+          return renderProjects();
+        }).catch(function (err) { toast(err.message, 'err'); });
+      };
     }).catch(function (err) { toast(err.message, 'err'); });
   }
 

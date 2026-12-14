@@ -157,9 +157,73 @@
     return { services: [], projects: [], media: [], categories: [], guides: [], posts: [], presets: null };
   }
 
+  /**
+   * Projects are image-only: { images:[{src,alt}], cover:number }.
+   * Migrates legacy cover_image / gallery / video → images + cover (drops video).
+   */
+  function normalizeProjectRecord(p) {
+    var src = p || {};
+    var hadVideo = !!(src.video);
+    var images = [];
+    var seen = {};
+    var pushImg = function (ref, alt) {
+      if (!ref || seen[ref]) return;
+      seen[ref] = true;
+      images.push({ src: ref, alt: alt || '' });
+    };
+    if (Array.isArray(src.images) && src.images.length) {
+      src.images.forEach(function (img) {
+        if (!img) return;
+        if (typeof img === 'string') pushImg(img, '');
+        else pushImg(img.src || img.url, img.alt || '');
+      });
+    } else {
+      if (src.cover_image) pushImg(src.cover_image, '');
+      (src.gallery || []).forEach(function (g) {
+        if (!g) return;
+        if (typeof g === 'string') pushImg(g, '');
+        else pushImg(g.src || g.url, g.alt || '');
+      });
+    }
+    var cover = 0;
+    if (typeof src.cover === 'number' && src.cover >= 0) cover = src.cover;
+    else if (src.cover_image) {
+      var ix = images.findIndex(function (i) { return i.src === src.cover_image; });
+      if (ix >= 0) cover = ix;
+    }
+    if (!images.length) cover = 0;
+    else if (cover >= images.length) cover = 0;
+
+    var out = clone(src);
+    out.images = images;
+    out.cover = cover;
+    delete out.video;
+    delete out.gallery;
+    delete out.cover_image;
+    return { project: out, hadVideo: hadVideo };
+  }
+
+  function migrateProjectsInContent(c) {
+    var dropped = [];
+    var changed = false;
+    c.projects = (c.projects || []).map(function (p) {
+      var legacy = p && (p.video != null || p.gallery != null || p.cover_image != null || !Array.isArray(p.images));
+      var res = normalizeProjectRecord(p);
+      if (res.hadVideo) {
+        dropped.push(res.project.title || ((res.project.car_make || '') + ' ' + (res.project.car_model || '')).trim() || res.project.id);
+      }
+      if (legacy || res.hadVideo) changed = true;
+      return res.project;
+    });
+    return { changed: changed, droppedVideoTitles: dropped };
+  }
+
   function mergeContent(seed, over) {
     var out = clone(seed || emptyContent());
-    if (!over) return out;
+    if (!over) {
+      migrateProjectsInContent(out);
+      return out;
+    }
     Object.keys(over).forEach(function (key) {
       if (over[key] != null) out[key] = over[key];
     });
@@ -175,6 +239,7 @@
     if (!Array.isArray(out.services)) out.services = [];
     if (!Array.isArray(out.projects)) out.projects = [];
     if (!Array.isArray(out.media)) out.media = [];
+    migrateProjectsInContent(out);
     return out;
   }
 
@@ -271,6 +336,19 @@
     getProjects: function (opts) {
       opts = opts || {};
       return loadContent().then(function (c) {
+        var mig = migrateProjectsInContent(c);
+        if (mig.changed) {
+          persistContent(c);
+          if (mig.droppedVideoTitles.length) {
+            try {
+              var prev = JSON.parse(sessionStorage.getItem('bashara_proj_video_dropped') || '[]');
+              var merged = prev.concat(mig.droppedVideoTitles.filter(function (t) {
+                return prev.indexOf(t) < 0;
+              }));
+              sessionStorage.setItem('bashara_proj_video_dropped', JSON.stringify(merged));
+            } catch (e) { /* ignore */ }
+          }
+        }
         var list = sortByOrder(c.projects);
         if (opts.publishedOnly) {
           list = list.filter(function (p) { return p.is_published; });
@@ -283,21 +361,22 @@
       return enqueueWrite(function () {
         return loadContent().then(function (c) {
           var list = c.projects || [];
-          var p = clone(project);
-          if (!p.id) p.id = uid('proj');
-          if (!p.created_at) p.created_at = new Date().toISOString();
-          if (!Array.isArray(p.work_done)) p.work_done = [];
-          if (!Array.isArray(p.gallery)) p.gallery = [];
-          var idx = list.findIndex(function (x) { return x.id === p.id; });
-          if (idx >= 0) list[idx] = Object.assign({}, list[idx], p);
+          var normalized = normalizeProjectRecord(project).project;
+          if (!normalized.id) normalized.id = uid('proj');
+          if (!normalized.created_at) normalized.created_at = new Date().toISOString();
+          if (!Array.isArray(normalized.work_done)) normalized.work_done = [];
+          if (!Array.isArray(normalized.images)) normalized.images = [];
+          if (typeof normalized.cover !== 'number') normalized.cover = 0;
+          var idx = list.findIndex(function (x) { return x.id === normalized.id; });
+          if (idx >= 0) list[idx] = Object.assign({}, list[idx], normalized);
           else {
-            if (p.sort_order == null) p.sort_order = list.length + 1;
-            if (p.is_published == null) p.is_published = false;
-            list.push(p);
+            if (normalized.sort_order == null) normalized.sort_order = list.length + 1;
+            if (normalized.is_published == null) normalized.is_published = false;
+            list.push(normalized);
           }
-          c.projects = list;
+          c.projects = list.map(function (row) { return normalizeProjectRecord(row).project; });
           persistContent(c);
-          return clone(p);
+          return clone(normalized);
         });
       });
     },
@@ -375,9 +454,13 @@
               });
             };
             (c.projects || []).forEach(function (p) {
-              p.cover_image = strip(p.cover_image);
-              p.video = strip(p.video);
-              p.gallery = stripArr(p.gallery);
+              var norm = normalizeProjectRecord(p).project;
+              norm.images = (norm.images || []).filter(function (img) {
+                return img && img.src !== 'idb:' + mediaId && img.src !== mediaId;
+              });
+              if (norm.cover >= norm.images.length) norm.cover = 0;
+              Object.keys(p).forEach(function (k) { delete p[k]; });
+              Object.assign(p, norm);
             });
             var stripBody = function (html) {
               if (!html || typeof html !== 'string') return html;
@@ -798,6 +881,7 @@
     exportJson: function () { return active.exportJson.apply(active, arguments); },
     importJson: function () { return active.importJson.apply(active, arguments); },
     resetLocal: function () { return active.resetLocal.apply(active, arguments); },
-    compressImage: compressImage
+    compressImage: compressImage,
+    normalizeProject: function (p) { return normalizeProjectRecord(p).project; }
   };
 })(window);

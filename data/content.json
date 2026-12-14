@@ -95,9 +95,6 @@
         "Stage 1 ძრავი",
         "Stage 3 xHP გადაცემათა კოლოფი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 1,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -110,7 +107,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-m3-f80",
@@ -122,9 +121,6 @@
       "work_done": [
         "Stage 1 ძრავი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 2,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -137,7 +133,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-m4-g82",
@@ -149,9 +147,6 @@
       "work_done": [
         "Stage 1 ძრავი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 3,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -164,7 +159,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-m340i-g20",
@@ -177,9 +174,6 @@
         "Stage 2 ძრავი",
         "xHP გადაცემათა კოლოფი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 4,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -192,7 +186,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-335i-f30",
@@ -204,9 +200,6 @@
       "work_done": [
         "Stage 2 ძრავი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 5,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -219,7 +212,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-m5-f90",
@@ -231,9 +226,6 @@
       "work_done": [
         "Stage 1 ძრავი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 6,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -246,7 +238,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-x3-m40i-g01",
@@ -258,9 +252,6 @@
       "work_done": [
         "Stage 1 ძრავი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 7,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -273,7 +264,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     },
     {
       "id": "bmw-m2-comp-f87",
@@ -286,9 +279,6 @@
         "Stage 3 ძრავი",
         "xHP გადაცემათა კოლოფი"
       ],
-      "cover_image": null,
-      "gallery": [],
-      "video": null,
       "is_published": true,
       "sort_order": 8,
       "created_at": "2026-01-01T00:00:00.000Z",
@@ -301,7 +291,9 @@
       "hpTuned": null,
       "t0_100": null,
       "t100_200": null,
-      "quarterMile": null
+      "quarterMile": null,
+      "images": [],
+      "cover": 0
     }
   ],
   "media": [],
