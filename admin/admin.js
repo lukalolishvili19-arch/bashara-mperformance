@@ -110,8 +110,6 @@
     'ნებისმიერი ჩეკის მოგვარება / გაუქმება',
     'ძრავისა და ელექტროობის შემოწმება'
   ];
-  var SELECT_STYLE = 'width:100%;min-width:140px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:#0a0d18';
-
   function optionsHtml(options, current) {
     var list = options.slice();
     if (current && list.indexOf(current) < 0) list.unshift(current);
@@ -124,14 +122,15 @@
     return D.getServices().then(function (list) {
       var body = document.getElementById('servicesBody');
       body.innerHTML = list.map(function (s) {
+        var cur = (s.currency === 'USD') ? 'USD' : 'GEL';
         return '<tr data-id="' + esc(s.id) + '">' +
-          '<td><input type="number" class="js-order" value="' + (s.sort_order != null ? s.sort_order : '') + '" style="max-width:70px"></td>' +
-          '<td><select class="js-title" style="' + SELECT_STYLE + '">' + optionsHtml(SERVICE_TITLES, s.title || SERVICE_TITLES[0]) + '</select></td>' +
-          '<td><select class="js-desc" style="' + SELECT_STYLE + ';min-width:220px">' + optionsHtml(SERVICE_DESCRIPTIONS, s.description || SERVICE_DESCRIPTIONS[0]) + '</select></td>' +
-          '<td><input type="number" class="js-price" value="' + (s.price != null ? s.price : '') + '" placeholder="—"></td>' +
-          '<td><select class="js-cur" style="' + SELECT_STYLE + ';max-width:120px">' +
-            '<option value="GEL"' + ((s.currency || 'GEL') === 'GEL' ? ' selected' : '') + '>ლარი (₾)</option>' +
-            '<option value="USD"' + (s.currency === 'USD' ? ' selected' : '') + '>დოლარი ($)</option>' +
+          '<td><input type="number" class="js-order adm-input" value="' + (s.sort_order != null ? s.sort_order : '') + '" style="max-width:70px"></td>' +
+          '<td><select class="js-title adm-select">' + optionsHtml(SERVICE_TITLES, s.title || SERVICE_TITLES[0]) + '</select></td>' +
+          '<td><select class="js-desc adm-select adm-select--wide">' + optionsHtml(SERVICE_DESCRIPTIONS, s.description || SERVICE_DESCRIPTIONS[0]) + '</select></td>' +
+          '<td><input type="number" class="js-price adm-input" value="' + (s.price != null ? s.price : '') + '" placeholder="—"></td>' +
+          '<td><select class="js-cur adm-select adm-select--cur">' +
+            '<option value="GEL"' + (cur === 'GEL' ? ' selected' : '') + '>GEL</option>' +
+            '<option value="USD"' + (cur === 'USD' ? ' selected' : '') + '>USD</option>' +
           '</select></td>' +
           '<td><input type="checkbox" class="js-vis" ' + (s.is_visible ? 'checked' : '') + '></td>' +
           '<td class="row-actions">' +

@@ -58,7 +58,18 @@ a{color:var(--blue)}
 table{width:100%;border-collapse:collapse;min-width:640px}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{font-size:12px;color:var(--muted);font-weight:700}
-td input[type="number"],td input[type="text"]{width:100%;max-width:120px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:#0a0d18}
+td input[type="number"],td input[type="text"],.adm-input{width:100%;max-width:120px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:#0a0d18}
+.adm-select{
+  width:100%;min-width:140px;appearance:none;-webkit-appearance:none;
+  padding:9px 34px 9px 12px;border-radius:10px;border:1.5px solid var(--line);
+  background-color:#0a0d18;color:var(--text);font-weight:700;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238e97ad' d='M1.4 1.2 6 5.8l4.6-4.6 1.2 1.2L6 8.2 0.2 2.4z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;transition:border-color .2s,box-shadow .2s
+}
+.adm-select:hover{border-color:rgba(63,180,255,.45)}
+.adm-select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(63,180,255,.18)}
+.adm-select--wide{min-width:220px}
+.adm-select--cur{min-width:88px;max-width:96px;text-align:center;font-family:var(--sans);letter-spacing:.04em;color:var(--blue)}
 .row-actions{display:flex;flex-wrap:wrap;gap:6px}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
