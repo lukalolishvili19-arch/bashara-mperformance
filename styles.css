@@ -37,7 +37,8 @@ h2{font-size:42px;line-height:1.2;font-weight:800;margin-top:12px}
 .header__in{display:flex;align-items:center;justify-content:space-between;height:76px;gap:20px}
 .logo img{height:40px;width:auto}
 .nav{display:flex;align-items:center;gap:30px;font-size:15px;font-weight:600;color:var(--soft)}
-.nav>a:not(.btn):hover{color:var(--blue)}
+.nav>a:not(.btn){padding:6px 0;transition:color .2s,box-shadow .2s}
+.nav>a:not(.btn):hover{color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue)}
 .nav__cta{display:none}
 .header__right{display:flex;align-items:center;gap:18px}
 .header__phone{font-family:var(--disp);font-weight:600;font-size:15px;color:var(--soft)}
@@ -270,6 +271,7 @@ a.ccard:hover{border-color:var(--blue)}
  .cta__in{flex-direction:column;align-items:flex-start}
  .cta__actions{align-items:flex-start}
  .guide-teaser h2,.cta h2{font-size:28px}
+ .nav>a:not(.btn):hover{box-shadow:none}
  .nav>a[aria-current="page"]{color:var(--blue);box-shadow:none}
  .form{padding:22px}.row2{grid-template-columns:1fr}
  .mapcard{min-height:240px}
