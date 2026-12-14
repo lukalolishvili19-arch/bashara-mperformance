@@ -68,9 +68,11 @@
     var cards = services.filter(function (s) {
       return s.is_visible !== false && Array.isArray(s.bullets) && s.bullets.length;
     }).sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
-    if (!cards.length) return;
-
     document.querySelectorAll('[data-services-grid]').forEach(function (grid) {
+      if (!cards.length) {
+        grid.innerHTML = '';
+        return;
+      }
       var asLinks = grid.getAttribute('data-as-links') === '1';
       grid.innerHTML = cards.map(function (s, i) {
         var num = (s.number != null && String(s.number).trim() !== '')
@@ -272,16 +274,19 @@
   }
 
   function loadServices() {
-    var loader = D
-      ? D.getServices()
+    var api = window.BasharaData;
+    var loader = api && api.getServices
+      ? api.getServices()
       : fetch((window.BASHARA_CONFIG && window.BASHARA_CONFIG.contentUrl()) || 'data/content.json')
           .then(function (r) { return r.json(); })
           .then(function (c) { return c.services || []; });
 
     return loader.then(function (services) {
-      renderOffer(services || []);
-      renderServiceCards(services || []);
-    }).catch(function () { /* keep static HTML fallback */ });
+      try { renderOffer(services || []); } catch (err) { console.error(err); }
+      try { renderServiceCards(services || []); } catch (err) { console.error(err); }
+    }).catch(function (err) {
+      console.error('loadServices failed', err);
+    });
   }
 
   loadServices();

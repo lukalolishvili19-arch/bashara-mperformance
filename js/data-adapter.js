@@ -194,6 +194,14 @@
     return data;
   }
 
+  // Serialize read-modify-write so rapid toggles/saves cannot overwrite each other.
+  var contentWriteChain = Promise.resolve();
+  function enqueueWrite(fn) {
+    var run = contentWriteChain.then(fn, fn);
+    contentWriteChain = run.then(function () {}, function () {});
+    return run;
+  }
+
   function upsertById(list, item, defaults) {
     var arr = list || [];
     var row = clone(item);
@@ -231,28 +239,32 @@
     },
 
     saveService: function (service) {
-      return loadContent().then(function (c) {
-        var list = c.services || [];
-        var s = clone(service);
-        if (!s.id) s.id = uid('svc');
-        var idx = list.findIndex(function (x) { return x.id === s.id; });
-        if (idx >= 0) list[idx] = Object.assign({}, list[idx], s);
-        else {
-          if (s.sort_order == null) s.sort_order = list.length + 1;
-          if (s.is_visible == null) s.is_visible = true;
-          if (!s.currency) s.currency = 'GEL';
-          list.push(s);
-        }
-        c.services = list;
-        persistContent(c);
-        return clone(s);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var list = c.services || [];
+          var s = clone(service);
+          if (!s.id) s.id = uid('svc');
+          var idx = list.findIndex(function (x) { return x.id === s.id; });
+          if (idx >= 0) list[idx] = Object.assign({}, list[idx], s);
+          else {
+            if (s.sort_order == null) s.sort_order = list.length + 1;
+            if (s.is_visible == null) s.is_visible = true;
+            if (!s.currency) s.currency = 'GEL';
+            list.push(s);
+          }
+          c.services = list;
+          persistContent(c);
+          return clone(s);
+        });
       });
     },
 
     deleteService: function (id) {
-      return loadContent().then(function (c) {
-        c.services = (c.services || []).filter(function (x) { return x.id !== id; });
-        persistContent(c);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          c.services = (c.services || []).filter(function (x) { return x.id !== id; });
+          persistContent(c);
+        });
       });
     },
 
@@ -268,30 +280,34 @@
     },
 
     saveProject: function (project) {
-      return loadContent().then(function (c) {
-        var list = c.projects || [];
-        var p = clone(project);
-        if (!p.id) p.id = uid('proj');
-        if (!p.created_at) p.created_at = new Date().toISOString();
-        if (!Array.isArray(p.work_done)) p.work_done = [];
-        if (!Array.isArray(p.gallery)) p.gallery = [];
-        var idx = list.findIndex(function (x) { return x.id === p.id; });
-        if (idx >= 0) list[idx] = Object.assign({}, list[idx], p);
-        else {
-          if (p.sort_order == null) p.sort_order = list.length + 1;
-          if (p.is_published == null) p.is_published = false;
-          list.push(p);
-        }
-        c.projects = list;
-        persistContent(c);
-        return clone(p);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var list = c.projects || [];
+          var p = clone(project);
+          if (!p.id) p.id = uid('proj');
+          if (!p.created_at) p.created_at = new Date().toISOString();
+          if (!Array.isArray(p.work_done)) p.work_done = [];
+          if (!Array.isArray(p.gallery)) p.gallery = [];
+          var idx = list.findIndex(function (x) { return x.id === p.id; });
+          if (idx >= 0) list[idx] = Object.assign({}, list[idx], p);
+          else {
+            if (p.sort_order == null) p.sort_order = list.length + 1;
+            if (p.is_published == null) p.is_published = false;
+            list.push(p);
+          }
+          c.projects = list;
+          persistContent(c);
+          return clone(p);
+        });
       });
     },
 
     deleteProject: function (id) {
-      return loadContent().then(function (c) {
-        c.projects = (c.projects || []).filter(function (x) { return x.id !== id; });
-        persistContent(c);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          c.projects = (c.projects || []).filter(function (x) { return x.id !== id; });
+          persistContent(c);
+        });
       });
     },
 
@@ -321,20 +337,22 @@
           blob: blobOrFile
         };
         return idbPut(record).then(function () {
-          return loadContent().then(function (c) {
-            var entry = {
-              id: id,
-              url: 'idb:' + id,
-              name: record.name,
-              type: record.type,
-              size: record.size,
-              created_at: record.created_at,
-              kind: isVideo ? 'video' : (isImage ? 'image' : 'file')
-            };
-            c.media = c.media || [];
-            c.media.unshift(entry);
-            persistContent(c);
-            return entry;
+          return enqueueWrite(function () {
+            return loadContent().then(function (c) {
+              var entry = {
+                id: id,
+                url: 'idb:' + id,
+                name: record.name,
+                type: record.type,
+                size: record.size,
+                created_at: record.created_at,
+                kind: isVideo ? 'video' : (isImage ? 'image' : 'file')
+              };
+              c.media = c.media || [];
+              c.media.unshift(entry);
+              persistContent(c);
+              return entry;
+            });
           });
         });
       });
@@ -343,42 +361,44 @@
     deleteMedia: function (id) {
       var mediaId = String(id).replace(/^idb:/, '');
       return idbDelete(mediaId).then(function () {
-        return loadContent().then(function (c) {
-          c.media = (c.media || []).filter(function (m) { return m.id !== mediaId; });
-          var strip = function (ref) {
-            if (!ref) return ref;
-            if (ref === 'idb:' + mediaId || ref === mediaId) return null;
-            return ref;
-          };
-          var stripArr = function (arr) {
-            return (arr || []).filter(function (g) {
-              return g !== 'idb:' + mediaId && g !== mediaId;
+        return enqueueWrite(function () {
+          return loadContent().then(function (c) {
+            c.media = (c.media || []).filter(function (m) { return m.id !== mediaId; });
+            var strip = function (ref) {
+              if (!ref) return ref;
+              if (ref === 'idb:' + mediaId || ref === mediaId) return null;
+              return ref;
+            };
+            var stripArr = function (arr) {
+              return (arr || []).filter(function (g) {
+                return g !== 'idb:' + mediaId && g !== mediaId;
+              });
+            };
+            (c.projects || []).forEach(function (p) {
+              p.cover_image = strip(p.cover_image);
+              p.video = strip(p.video);
+              p.gallery = stripArr(p.gallery);
             });
-          };
-          (c.projects || []).forEach(function (p) {
-            p.cover_image = strip(p.cover_image);
-            p.video = strip(p.video);
-            p.gallery = stripArr(p.gallery);
-          });
-          var stripBody = function (html) {
-            if (!html || typeof html !== 'string') return html;
-            var re = new RegExp('(idb:)?' + mediaId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-            return html.replace(re, '');
-          };
-          (c.guides || []).forEach(function (g) {
-            g.media = stripArr(g.media);
-            if (g.body) g.body = stripBody(g.body);
-            (g.steps || []).forEach(function (st) {
-              if (st && st.media) st.media = stripArr(st.media);
+            var stripBody = function (html) {
+              if (!html || typeof html !== 'string') return html;
+              var re = new RegExp('(idb:)?' + mediaId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+              return html.replace(re, '');
+            };
+            (c.guides || []).forEach(function (g) {
+              g.media = stripArr(g.media);
+              if (g.body) g.body = stripBody(g.body);
+              (g.steps || []).forEach(function (st) {
+                if (st && st.media) st.media = stripArr(st.media);
+              });
             });
+            (c.posts || []).forEach(function (p) {
+              p.cover_image = strip(p.cover_image);
+              p.video = strip(p.video);
+              p.gallery = stripArr(p.gallery);
+              if (p.body) p.body = stripBody(p.body);
+            });
+            persistContent(c);
           });
-          (c.posts || []).forEach(function (p) {
-            p.cover_image = strip(p.cover_image);
-            p.video = strip(p.video);
-            p.gallery = stripArr(p.gallery);
-            if (p.body) p.body = stripBody(p.body);
-          });
-          persistContent(c);
         });
       });
     },
@@ -395,49 +415,53 @@
     },
 
     saveCategory: function (category) {
-      return loadContent().then(function (c) {
-        var res = upsertById(c.categories, category, {
-          sort_order: (c.categories || []).length + 1,
-          is_visible: true,
-          parent_id: null
-        });
-        c.categories = res.list;
-        // Keep homepage service cards in sync with top-level categories (same id + bullets).
-        if (!res.item.parent_id && Array.isArray(c.services)) {
-          var si = c.services.findIndex(function (s) {
-            return s.id === res.item.id && Array.isArray(s.bullets) && s.bullets.length;
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var res = upsertById(c.categories, category, {
+            sort_order: (c.categories || []).length + 1,
+            is_visible: true,
+            parent_id: null
           });
-          if (si >= 0) {
-            c.services[si] = Object.assign({}, c.services[si], {
-              title: res.item.title,
-              description: res.item.subtitle || '',
-              number: res.item.number || c.services[si].number,
-              is_visible: res.item.is_visible !== false,
-              sort_order: res.item.sort_order != null ? res.item.sort_order : c.services[si].sort_order
+          c.categories = res.list;
+          // Keep homepage service cards in sync with top-level categories (same id + bullets).
+          if (!res.item.parent_id && Array.isArray(c.services)) {
+            var si = c.services.findIndex(function (s) {
+              return s.id === res.item.id && Array.isArray(s.bullets) && s.bullets.length;
             });
+            if (si >= 0) {
+              c.services[si] = Object.assign({}, c.services[si], {
+                title: res.item.title,
+                description: res.item.subtitle || '',
+                number: res.item.number || c.services[si].number,
+                is_visible: res.item.is_visible !== false,
+                sort_order: res.item.sort_order != null ? res.item.sort_order : c.services[si].sort_order
+              });
+            }
           }
-        }
-        persistContent(c);
-        return clone(res.item);
+          persistContent(c);
+          return clone(res.item);
+        });
       });
     },
 
     deleteCategory: function (id, opts) {
       opts = opts || {};
-      return loadContent().then(function (c) {
-        var moveTo = opts.moveTo || null;
-        var reassign = function (items) {
-          (items || []).forEach(function (item) {
-            if (item.category_id === id) item.category_id = moveTo;
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var moveTo = opts.moveTo || null;
+          var reassign = function (items) {
+            (items || []).forEach(function (item) {
+              if (item.category_id === id) item.category_id = moveTo;
+            });
+          };
+          reassign(c.guides);
+          reassign(c.posts);
+          (c.categories || []).forEach(function (cat) {
+            if (cat.parent_id === id) cat.parent_id = moveTo;
           });
-        };
-        reassign(c.guides);
-        reassign(c.posts);
-        (c.categories || []).forEach(function (cat) {
-          if (cat.parent_id === id) cat.parent_id = moveTo;
+          c.categories = (c.categories || []).filter(function (x) { return x.id !== id; });
+          persistContent(c);
         });
-        c.categories = (c.categories || []).filter(function (x) { return x.id !== id; });
-        persistContent(c);
       });
     },
 
@@ -472,32 +496,36 @@
     },
 
     saveGuide: function (guide) {
-      return loadContent().then(function (c) {
-        var g = clone(guide);
-        if (!Array.isArray(g.engine_codes)) g.engine_codes = [];
-        if (!Array.isArray(g.generations)) g.generations = [];
-        if (!Array.isArray(g.chassis)) g.chassis = [];
-        if (!Array.isArray(g.tools)) g.tools = [];
-        if (!Array.isArray(g.steps)) g.steps = [];
-        if (!Array.isArray(g.warnings)) g.warnings = [];
-        if (!Array.isArray(g.checks)) g.checks = [];
-        if (!Array.isArray(g.media)) g.media = [];
-        if (!Array.isArray(g.sources)) g.sources = [];
-        if (!g.updated_at) g.updated_at = new Date().toISOString();
-        var res = upsertById(c.guides, g, {
-          sort_order: (c.guides || []).length + 1,
-          is_published: false
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var g = clone(guide);
+          if (!Array.isArray(g.engine_codes)) g.engine_codes = [];
+          if (!Array.isArray(g.generations)) g.generations = [];
+          if (!Array.isArray(g.chassis)) g.chassis = [];
+          if (!Array.isArray(g.tools)) g.tools = [];
+          if (!Array.isArray(g.steps)) g.steps = [];
+          if (!Array.isArray(g.warnings)) g.warnings = [];
+          if (!Array.isArray(g.checks)) g.checks = [];
+          if (!Array.isArray(g.media)) g.media = [];
+          if (!Array.isArray(g.sources)) g.sources = [];
+          if (!g.updated_at) g.updated_at = new Date().toISOString();
+          var res = upsertById(c.guides, g, {
+            sort_order: (c.guides || []).length + 1,
+            is_published: false
+          });
+          c.guides = res.list;
+          persistContent(c);
+          return clone(res.item);
         });
-        c.guides = res.list;
-        persistContent(c);
-        return clone(res.item);
       });
     },
 
     deleteGuide: function (id) {
-      return loadContent().then(function (c) {
-        c.guides = (c.guides || []).filter(function (x) { return x.id !== id; });
-        persistContent(c);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          c.guides = (c.guides || []).filter(function (x) { return x.id !== id; });
+          persistContent(c);
+        });
       });
     },
 
@@ -516,28 +544,32 @@
     },
 
     savePost: function (post) {
-      return loadContent().then(function (c) {
-        var p = clone(post);
-        if (!Array.isArray(p.tags)) p.tags = [];
-        if (!Array.isArray(p.generations)) p.generations = [];
-        if (!Array.isArray(p.engine_codes)) p.engine_codes = [];
-        if (!Array.isArray(p.gallery)) p.gallery = [];
-        if (!p.created_at) p.created_at = new Date().toISOString();
-        p.updated_at = new Date().toISOString();
-        var res = upsertById(c.posts, p, {
-          sort_order: (c.posts || []).length + 1,
-          is_published: false
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          var p = clone(post);
+          if (!Array.isArray(p.tags)) p.tags = [];
+          if (!Array.isArray(p.generations)) p.generations = [];
+          if (!Array.isArray(p.engine_codes)) p.engine_codes = [];
+          if (!Array.isArray(p.gallery)) p.gallery = [];
+          if (!p.created_at) p.created_at = new Date().toISOString();
+          p.updated_at = new Date().toISOString();
+          var res = upsertById(c.posts, p, {
+            sort_order: (c.posts || []).length + 1,
+            is_published: false
+          });
+          c.posts = res.list;
+          persistContent(c);
+          return clone(res.item);
         });
-        c.posts = res.list;
-        persistContent(c);
-        return clone(res.item);
       });
     },
 
     deletePost: function (id) {
-      return loadContent().then(function (c) {
-        c.posts = (c.posts || []).filter(function (x) { return x.id !== id; });
-        persistContent(c);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          c.posts = (c.posts || []).filter(function (x) { return x.id !== id; });
+          persistContent(c);
+        });
       });
     },
 
@@ -548,11 +580,13 @@
     },
 
     savePresets: function (presets) {
-      return loadContent().then(function (c) {
-        c.presets = clone(presets || {});
-        if (!Array.isArray(c.presets.sections)) c.presets.sections = [];
-        persistContent(c);
-        return clone(c.presets);
+      return enqueueWrite(function () {
+        return loadContent().then(function (c) {
+          c.presets = clone(presets || {});
+          if (!Array.isArray(c.presets.sections)) c.presets.sections = [];
+          persistContent(c);
+          return clone(c.presets);
+        });
       });
     },
 
