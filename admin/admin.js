@@ -94,16 +94,42 @@
   }
 
   /* ---------- services ---------- */
+  var SERVICE_TITLES = [
+    'Stage 1',
+    'xHP',
+    'ძრავის ტიუნინგი',
+    'გადაცემათა ტიუნინგი',
+    'BMW კოდირება',
+    'BMW სერვისი'
+  ];
+  var SERVICE_DESCRIPTIONS = [
+    'ძრავის ტიუნინგი',
+    'გადაცემათა კოლოფის ტიუნინგი',
+    'ინდივიდუალური, BM3, MHD, MGFlasher',
+    'როგორც ინდივიდუალური, ასევე xHP',
+    'ნებისმიერი ჩეკის მოგვარება / გაუქმება',
+    'ძრავისა და ელექტროობის შემოწმება'
+  ];
+  var SELECT_STYLE = 'width:100%;min-width:140px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:#0a0d18';
+
+  function optionsHtml(options, current) {
+    var list = options.slice();
+    if (current && list.indexOf(current) < 0) list.unshift(current);
+    return list.map(function (o) {
+      return '<option value="' + esc(o) + '"' + (o === current ? ' selected' : '') + '>' + esc(o) + '</option>';
+    }).join('');
+  }
+
   function renderServices() {
     return D.getServices().then(function (list) {
       var body = document.getElementById('servicesBody');
       body.innerHTML = list.map(function (s) {
         return '<tr data-id="' + esc(s.id) + '">' +
           '<td><input type="number" class="js-order" value="' + (s.sort_order != null ? s.sort_order : '') + '" style="max-width:70px"></td>' +
-          '<td><input type="text" class="js-title" value="' + esc(s.title) + '" style="max-width:140px"></td>' +
-          '<td><input type="text" class="js-desc" value="' + esc(s.description || '') + '" style="max-width:180px"></td>' +
+          '<td><select class="js-title" style="' + SELECT_STYLE + '">' + optionsHtml(SERVICE_TITLES, s.title || SERVICE_TITLES[0]) + '</select></td>' +
+          '<td><select class="js-desc" style="' + SELECT_STYLE + ';min-width:220px">' + optionsHtml(SERVICE_DESCRIPTIONS, s.description || SERVICE_DESCRIPTIONS[0]) + '</select></td>' +
           '<td><input type="number" class="js-price" value="' + (s.price != null ? s.price : '') + '" placeholder="—"></td>' +
-          '<td><select class="js-cur" style="max-width:110px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:#0a0d18">' +
+          '<td><select class="js-cur" style="' + SELECT_STYLE + ';max-width:120px">' +
             '<option value="GEL"' + ((s.currency || 'GEL') === 'GEL' ? ' selected' : '') + '>ლარი (₾)</option>' +
             '<option value="USD"' + (s.currency === 'USD' ? ' selected' : '') + '>დოლარი ($)</option>' +
           '</select></td>' +
@@ -144,8 +170,8 @@
   document.getElementById('addServiceBtn').addEventListener('click', function () {
     D.getServices().then(function (list) {
       return D.saveService({
-        title: 'ახალი სერვისი',
-        description: '',
+        title: SERVICE_TITLES[0],
+        description: SERVICE_DESCRIPTIONS[0],
         price: null,
         currency: 'GEL',
         sort_order: list.length + 1,
