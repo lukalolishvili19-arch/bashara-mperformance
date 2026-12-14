@@ -1,0 +1,488 @@
+/**
+ * Bashara data adapter — single interface for public site + admin.
+ * Switch implementation via config.js → ADAPTER = 'local' | 'remote'
+ */
+(function (global) {
+  'use strict';
+
+  var CFG = global.BASHARA_CONFIG || {};
+  var LS_CONTENT = 'bashara_content_v1';
+  var LS_SESSION = 'bashara_session_v1';
+  var IDB_NAME = 'bashara_media_v1';
+  var IDB_STORE = 'files';
+
+  function uid(prefix) {
+    return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function clone(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function sortByOrder(list) {
+    return (list || []).slice().sort(function (a, b) {
+      return (a.sort_order || 0) - (b.sort_order || 0);
+    });
+  }
+
+  /* ---------- IndexedDB media blobs ---------- */
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  function idbPut(record) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(record);
+        tx.oncomplete = function () { resolve(record); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function idbGet(id) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var req = tx.objectStore(IDB_STORE).get(id);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function idbDelete(id) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function idbAll() {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  /* ---------- Image compress ---------- */
+  function compressImage(file, maxPx) {
+    maxPx = maxPx || CFG.MAX_IMAGE_PX || 1920;
+    return new Promise(function (resolve, reject) {
+      if (!file.type || file.type.indexOf('image/') !== 0) {
+        resolve(file);
+        return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth;
+        var h = img.naturalHeight;
+        var scale = Math.min(1, maxPx / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+        var canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, cw, ch);
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          var name = (file.name || 'image').replace(/\.[^.]+$/, '') + '.webp';
+          resolve(new File([blob], name, { type: 'image/webp', lastModified: Date.now() }));
+        }, 'image/webp', 0.82);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('სურათის წაკითხვა ვერ მოხერხდა'));
+      };
+      img.src = url;
+    });
+  }
+
+  /* ---------- Local adapter ---------- */
+  var seedCache = null;
+
+  function fetchSeed() {
+    if (seedCache) return Promise.resolve(clone(seedCache));
+    var url = (CFG.contentUrl && CFG.contentUrl()) || 'data/content.json';
+    return fetch(url, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('content.json load failed: ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        seedCache = data;
+        return clone(data);
+      });
+  }
+
+  function readOverrides() {
+    try {
+      var raw = localStorage.getItem(LS_CONTENT);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeOverrides(data) {
+    localStorage.setItem(LS_CONTENT, JSON.stringify(data));
+  }
+
+  function loadContent() {
+    return fetchSeed().then(function (seed) {
+      var over = readOverrides();
+      if (!over) return seed;
+      return {
+        services: over.services != null ? over.services : seed.services,
+        projects: over.projects != null ? over.projects : seed.projects,
+        media: over.media != null ? over.media : (seed.media || [])
+      };
+    }).catch(function () {
+      var over = readOverrides();
+      if (over) return over;
+      return { services: [], projects: [], media: [] };
+    });
+  }
+
+  function persistContent(data) {
+    writeOverrides({
+      services: data.services || [],
+      projects: data.projects || [],
+      media: data.media || []
+    });
+    return data;
+  }
+
+  function resolveMediaUrl(ref) {
+    if (!ref) return Promise.resolve(null);
+    if (typeof ref !== 'string') return Promise.resolve(null);
+    if (ref.indexOf('idb:') === 0) {
+      return idbGet(ref.slice(4)).then(function (rec) {
+        if (!rec || !rec.blob) return null;
+        return URL.createObjectURL(rec.blob);
+      });
+    }
+    if (/^https?:\/\//i.test(ref) || ref.indexOf('blob:') === 0 || ref.indexOf('data:') === 0) {
+      return Promise.resolve(ref);
+    }
+    var root = (CFG.getSiteRoot && CFG.getSiteRoot()) || '';
+    return Promise.resolve(root + ref.replace(/^\//, ''));
+  }
+
+  var localAdapter = {
+    getServices: function () {
+      return loadContent().then(function (c) { return sortByOrder(c.services); });
+    },
+
+    saveService: function (service) {
+      return loadContent().then(function (c) {
+        var list = c.services || [];
+        var s = clone(service);
+        if (!s.id) s.id = uid('svc');
+        var idx = list.findIndex(function (x) { return x.id === s.id; });
+        if (idx >= 0) list[idx] = Object.assign({}, list[idx], s);
+        else {
+          if (s.sort_order == null) s.sort_order = list.length + 1;
+          if (s.is_visible == null) s.is_visible = true;
+          if (!s.currency) s.currency = 'GEL';
+          list.push(s);
+        }
+        c.services = list;
+        persistContent(c);
+        return clone(s);
+      });
+    },
+
+    deleteService: function (id) {
+      return loadContent().then(function (c) {
+        c.services = (c.services || []).filter(function (x) { return x.id !== id; });
+        persistContent(c);
+      });
+    },
+
+    getProjects: function (opts) {
+      opts = opts || {};
+      return loadContent().then(function (c) {
+        var list = sortByOrder(c.projects);
+        if (opts.publishedOnly) {
+          list = list.filter(function (p) { return p.is_published; });
+        }
+        return list;
+      });
+    },
+
+    saveProject: function (project) {
+      return loadContent().then(function (c) {
+        var list = c.projects || [];
+        var p = clone(project);
+        if (!p.id) p.id = uid('proj');
+        if (!p.created_at) p.created_at = new Date().toISOString();
+        if (!Array.isArray(p.work_done)) p.work_done = [];
+        if (!Array.isArray(p.gallery)) p.gallery = [];
+        var idx = list.findIndex(function (x) { return x.id === p.id; });
+        if (idx >= 0) list[idx] = Object.assign({}, list[idx], p);
+        else {
+          if (p.sort_order == null) p.sort_order = list.length + 1;
+          if (p.is_published == null) p.is_published = false;
+          list.push(p);
+        }
+        c.projects = list;
+        persistContent(c);
+        return clone(p);
+      });
+    },
+
+    deleteProject: function (id) {
+      return loadContent().then(function (c) {
+        c.projects = (c.projects || []).filter(function (x) { return x.id !== id; });
+        persistContent(c);
+      });
+    },
+
+    uploadMedia: function (file, meta) {
+      meta = meta || {};
+      var maxVideo = CFG.MAX_VIDEO_BYTES || (50 * 1024 * 1024);
+      var isVideo = file.type && file.type.indexOf('video/') === 0;
+      var isImage = file.type && file.type.indexOf('image/') === 0;
+
+      var prep = Promise.resolve(file);
+      if (isVideo && file.size > maxVideo) {
+        return Promise.reject(new Error(
+          'ვიდეო ძალიან დიდია (' + Math.round(file.size / 1048576) + ' მბ). მაქსიმუმი: ' +
+          Math.round(maxVideo / 1048576) + ' მბ.'
+        ));
+      }
+      if (isImage) prep = compressImage(file, CFG.MAX_IMAGE_PX);
+
+      return prep.then(function (blobOrFile) {
+        var id = uid('media');
+        var record = {
+          id: id,
+          name: blobOrFile.name || file.name || id,
+          type: blobOrFile.type || file.type || 'application/octet-stream',
+          size: blobOrFile.size,
+          created_at: new Date().toISOString(),
+          blob: blobOrFile
+        };
+        return idbPut(record).then(function () {
+          return loadContent().then(function (c) {
+            var entry = {
+              id: id,
+              url: 'idb:' + id,
+              name: record.name,
+              type: record.type,
+              size: record.size,
+              created_at: record.created_at,
+              kind: isVideo ? 'video' : (isImage ? 'image' : 'file')
+            };
+            c.media = c.media || [];
+            c.media.unshift(entry);
+            persistContent(c);
+            return entry;
+          });
+        });
+      });
+    },
+
+    deleteMedia: function (id) {
+      var mediaId = String(id).replace(/^idb:/, '');
+      return idbDelete(mediaId).then(function () {
+        return loadContent().then(function (c) {
+          c.media = (c.media || []).filter(function (m) { return m.id !== mediaId; });
+          var strip = function (ref) {
+            if (!ref) return ref;
+            if (ref === 'idb:' + mediaId || ref === mediaId) return null;
+            return ref;
+          };
+          (c.projects || []).forEach(function (p) {
+            p.cover_image = strip(p.cover_image);
+            p.video = strip(p.video);
+            p.gallery = (p.gallery || []).filter(function (g) {
+              return g !== 'idb:' + mediaId && g !== mediaId;
+            });
+          });
+          persistContent(c);
+        });
+      });
+    },
+
+    getMediaLibrary: function () {
+      return loadContent().then(function (c) { return c.media || []; });
+    },
+
+    resolveUrl: resolveMediaUrl,
+
+    login: function (password) {
+      var expected = CFG.DEMO_PASSWORD || 'bashara-demo';
+      if (password !== expected) {
+        return Promise.reject(new Error('არასწორი პაროლი (დემო რეჟიმი)'));
+      }
+      var session = {
+        ok: true,
+        mode: 'local',
+        at: new Date().toISOString(),
+        note: 'DEMO — არ არის უსაფრთხო ავტორიზაცია'
+      };
+      localStorage.setItem(LS_SESSION, JSON.stringify(session));
+      return Promise.resolve(session);
+    },
+
+    logout: function () {
+      localStorage.removeItem(LS_SESSION);
+      return Promise.resolve();
+    },
+
+    getSession: function () {
+      try {
+        var raw = localStorage.getItem(LS_SESSION);
+        return Promise.resolve(raw ? JSON.parse(raw) : null);
+      } catch (e) {
+        return Promise.resolve(null);
+      }
+    },
+
+    exportJson: function () {
+      return loadContent().then(function (c) {
+        return JSON.stringify(c, null, 2);
+      });
+    },
+
+    importJson: function (text) {
+      var data = typeof text === 'string' ? JSON.parse(text) : text;
+      if (!data || !Array.isArray(data.services) || !Array.isArray(data.projects)) {
+        return Promise.reject(new Error('არასწორი JSON: საჭიროა services და projects მასივები'));
+      }
+      if (!Array.isArray(data.media)) data.media = [];
+      persistContent(data);
+      return Promise.resolve(data);
+    },
+
+    resetLocal: function () {
+      localStorage.removeItem(LS_CONTENT);
+      return idbAll().then(function (all) {
+        return Promise.all(all.map(function (r) { return idbDelete(r.id); }));
+      }).then(function () {
+        seedCache = null;
+        return fetchSeed();
+      });
+    }
+  };
+
+  /* ---------- Remote adapter stub ----------
+   * TODO: replace each method with real API calls when ADAPTER = 'remote'.
+   * See BACKEND.md for schema, auth, storage and RLS expectations.
+   * Only config.js ADAPTER switch is required after you implement this object.
+   */
+  var remoteAdapter = {
+    getServices: function () {
+      // TODO: GET /api/services (public: is_visible=true)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    saveService: function (/* service */) {
+      // TODO: POST/PUT /api/services (admin auth)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deleteService: function (/* id */) {
+      // TODO: DELETE /api/services/:id (admin auth)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getProjects: function (/* opts */) {
+      // TODO: GET /api/projects?published=1
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    saveProject: function (/* project */) {
+      // TODO: POST/PUT /api/projects (admin auth)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deleteProject: function (/* id */) {
+      // TODO: DELETE /api/projects/:id (admin auth)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    uploadMedia: function (/* file, meta */) {
+      // TODO: upload to object storage, return public URL
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deleteMedia: function (/* id */) {
+      // TODO: DELETE storage object + DB row
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getMediaLibrary: function () {
+      // TODO: GET /api/media (admin)
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    resolveUrl: function (ref) {
+      return Promise.resolve(ref || null);
+    },
+    login: function (/* password or credentials */) {
+      // TODO: auth provider sign-in; store session token securely
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    logout: function () {
+      // TODO: clear remote session
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getSession: function () {
+      // TODO: return current auth session or null
+      return Promise.resolve(null);
+    },
+    exportJson: function () {
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    importJson: function () {
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    resetLocal: function () {
+      return Promise.reject(new Error('resetLocal მხოლოდ local რეჟიმშია'));
+    }
+  };
+
+  var mode = (CFG.ADAPTER || 'local').toLowerCase();
+  var active = mode === 'remote' ? remoteAdapter : localAdapter;
+
+  global.BasharaData = {
+    mode: mode,
+    adapter: active,
+    getServices: function () { return active.getServices.apply(active, arguments); },
+    saveService: function () { return active.saveService.apply(active, arguments); },
+    deleteService: function () { return active.deleteService.apply(active, arguments); },
+    getProjects: function () { return active.getProjects.apply(active, arguments); },
+    saveProject: function () { return active.saveProject.apply(active, arguments); },
+    deleteProject: function () { return active.deleteProject.apply(active, arguments); },
+    uploadMedia: function () { return active.uploadMedia.apply(active, arguments); },
+    deleteMedia: function () { return active.deleteMedia.apply(active, arguments); },
+    getMediaLibrary: function () { return active.getMediaLibrary.apply(active, arguments); },
+    resolveUrl: function () { return active.resolveUrl.apply(active, arguments); },
+    login: function () { return active.login.apply(active, arguments); },
+    logout: function () { return active.logout.apply(active, arguments); },
+    getSession: function () { return active.getSession.apply(active, arguments); },
+    exportJson: function () { return active.exportJson.apply(active, arguments); },
+    importJson: function () { return active.importJson.apply(active, arguments); },
+    resetLocal: function () { return active.resetLocal.apply(active, arguments); },
+    compressImage: compressImage
+  };
+})(window);

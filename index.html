@@ -59,7 +59,7 @@
 </section>
 
 <section class="offer" id="offer">
-  <div class="wrap offer__in">
+  <div class="wrap offer__in" data-offer-prices>
     <div class="offer__title"><span class="kicker kicker--dark"><i class="mstripe"></i>შეთავაზება</span><h2>BMW F და G სერიისთვის</h2></div>
     <div class="offer__item"><span class="price">300$</span><div><b>Stage 1</b><small>ძრავის ტიუნინგი</small></div></div>
     <div class="offer__item"><span class="price">300$</span><div><b>xHP</b><small>გადაცემათა კოლოფის ტიუნინგი</small></div></div>
@@ -70,7 +70,7 @@
 <section class="section" id="services">
   <div class="wrap">
     <div class="head"><div><span class="kicker"><i class="mstripe"></i>სერვისები</span><h2>ყველაფერი შენი BMW-სთვის</h2></div><p class="muted">ძრავი, გადაცემათა კოლოფი, ელექტრონიკა და ტექნიკური შემოწმება — ერთ სახელოსნოში.</p></div>
-    <div class="services">
+    <div class="services" data-services-grid data-as-links="1">
       <a class="svc" href="services.html#tune">
         <span class="svc__num">01</span>
         <h3>ძრავის ტიუნინგი</h3>
@@ -102,7 +102,7 @@
 
 <section class="section" id="results">
   <div class="wrap">
-    <div class="head"><div><span class="kicker"><i class="mstripe"></i>შედეგები</span><h2>გაკეთებული ავტომობილები</h2></div><p class="muted">ცხენის ძალა სტოკში და ტიუნინგის შემდეგ, 0-100, 100-200 და 1/4 მილი.</p></div>
+    <div class="head"><div><span class="kicker"><i class="mstripe"></i>შესრულებული სამუშაოები</span><h2>გაკეთებული ავტომობილები</h2></div><p class="muted">ცხენის ძალა სტოკში და ტიუნინგის შემდეგ, 0-100, 100-200 და 1/4 მილი. დააჭირე ბარათს დეტალებისთვის.</p></div>
     <div class="results" id="resultsGrid" data-limit="3" aria-live="polite"></div>
     <p class="swipe-hint">← გადაფურცლე →</p>
     <p class="empty" id="resultsEmpty" hidden>ამ ფილტრით ავტომობილი ჯერ არ არის დამატებული.</p>
@@ -152,7 +152,10 @@
   <div class="wrap footer__bottom"><span>© 2026 Bashara Mperformance. ყველა უფლება დაცულია.</span><span>მცხეთა, საქართველო</span></div>
 </footer>
 
-<script src="results.js"></script>
+<script src="config.js"></script>
+<script src="js/data-adapter.js"></script>
+<script src="models.js"></script>
+<script src="js/public-content.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
