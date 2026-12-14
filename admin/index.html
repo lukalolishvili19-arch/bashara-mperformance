@@ -79,26 +79,19 @@
       <section id="tab-categories" class="hidden">
         <div class="topbar">
           <h2>კატეგორიები</h2>
-          <div class="tools">
-            <button type="button" class="btn btn--blue" id="addCategoryBtn">დამატება</button>
-          </div>
         </div>
-        <p class="muted panel-hint">ქვეკატეგორიები ყოველთვის მშობლის ქვეშაა. ნომერი ავტომატურია (01, 04.1…). სათაური და ქვესათაური — პრესეტებიდან.</p>
-        <div class="panel table-wrap">
-          <table class="cat-table">
-            <thead>
-              <tr>
-                <th>რიგი</th>
-                <th>ნომერი</th>
-                <th>სათაური</th>
-                <th>ქვესათაური</th>
-                <th>მშობელი</th>
-                <th>ხილვადი</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="categoriesBody"></tbody>
-          </table>
+        <p class="muted panel-hint">აქ მართავ საიტის სერვისის სექციებს და მათში შემავალ ქვეკატეგორიებს. გადაათრიე ⋮⋮ რიგის შესაცვლელად.</p>
+        <div id="categoriesTree" class="cat-tree"></div>
+        <button type="button" class="btn btn--line cat-add-section" id="addSectionBtn">+ ახალი სექციის დამატება</button>
+        <div id="catDrawer" class="cat-drawer" hidden aria-hidden="true">
+          <div class="cat-drawer__backdrop" data-close-drawer></div>
+          <aside class="cat-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="catDrawerTitle">
+            <div class="cat-drawer__head">
+              <h3 id="catDrawerTitle">რედაქტირება</h3>
+              <button type="button" class="cat-drawer__x" data-close-drawer aria-label="დახურვა">×</button>
+            </div>
+            <div class="cat-drawer__body" id="catDrawerBody"></div>
+          </aside>
         </div>
       </section>
 
@@ -109,7 +102,7 @@
             <button type="button" class="btn btn--blue" id="savePresetsBtn">შენახვა</button>
           </div>
         </div>
-        <p class="muted panel-hint">სექციების სათაურები, ქვეკატეგორიები და ქვესათაურის ჩიპები. კატეგორიების რედაქტირებისას მხოლოდ ეს სიები ჩანს.</p>
+        <p class="muted panel-hint">სექციების სათაურები, ქვეკატეგორიები და მოკლე აღწერის ჩიპები. კატეგორიების რედაქტირებისას მხოლოდ ეს სიები ჩანს.</p>
         <div id="presetsEditor"></div>
       </section>
 

@@ -409,8 +409,12 @@
     return '<div class="toggles ' + fieldClass + '" data-values="' + esc(JSON.stringify(sel)) + '">' +
       (options || []).map(function (o) {
         var on = sel.indexOf(o) >= 0;
-        return '<button type="button" class="chip-toggle' + (on ? ' is-on' : '') + '" data-val="' + esc(o) + '">' + esc(o) + '</button>';
-      }).join('') + '</div>';
+        return '<button type="button" class="chip-toggle' + (on ? ' is-on' : '') + '" data-val="' + esc(o) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          (on ? '<span class="chip-toggle__check" aria-hidden="true">✓</span>' : '') +
+          esc(o) + '</button>';
+      }).join('') +
+      (!(options || []).length ? '<span class="muted" style="font-size:13px">ამ ერთეულისთვის აღწერის ჩიპები არ არის</span>' : '') +
+    '</div>';
   }
 
   function readToggles(root, fieldClass) {
@@ -425,6 +429,14 @@
         var btn = e.target.closest('.chip-toggle');
         if (!btn) return;
         btn.classList.toggle('is-on');
+        var on = btn.classList.contains('is-on');
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var check = btn.querySelector('.chip-toggle__check');
+        if (on && !check) {
+          btn.insertAdjacentHTML('afterbegin', '<span class="chip-toggle__check" aria-hidden="true">✓</span>');
+        } else if (!on && check) {
+          check.remove();
+        }
         var vals = [];
         box.querySelectorAll('.chip-toggle.is-on').forEach(function (b) { vals.push(b.getAttribute('data-val')); });
         box.setAttribute('data-values', JSON.stringify(vals));
@@ -1074,30 +1086,12 @@
     openServiceCardModal(null);
   });
 
-  /* ---------- categories ---------- */
-  function titleOptionsForCategory(c, list) {
-    var used = {};
-    list.forEach(function (x) {
-      if (x.id !== c.id) used[x.title] = true;
-    });
-    var opts = [];
-    if (!c.parent_id) {
-      (presetsCache.sections || []).forEach(function (s) {
-        opts.push({ value: s.title, label: s.title + (used[s.title] && c.title !== s.title ? ' (გამოყენებული)' : ''), disabled: !!(used[s.title] && c.title !== s.title) });
-      });
-    } else {
-      var parent = list.find(function (p) { return p.id === c.parent_id; });
-      var preset = parent ? (sectionPresetById(parent.id) || sectionPresetByTitle(parent.title)) : null;
-      var subs = (preset && preset.subcategories) || [];
-      subs.forEach(function (t) {
-        opts.push({ value: t, label: t + (used[t] && c.title !== t ? ' (გამოყენებული)' : ''), disabled: !!(used[t] && c.title !== t) });
-      });
-    }
-    if (c.title && !opts.some(function (o) { return o.value === c.title; })) {
-      opts.unshift({ value: c.title, label: c.title });
-    }
-    if (!opts.length) opts.push({ value: c.title || '', label: c.title || '—' });
-    return opts;
+  /* ---------- categories (card tree + drawer) ---------- */
+  var CANON_TOP = ['engine-tuning', 'transmission-tuning', 'bmw-coding', 'bmw-service'];
+
+  function selectedChipsFromSubtitle(subtitle, chips) {
+    var s = subtitle || '';
+    return (chips || []).filter(function (chip) { return s.indexOf(chip) >= 0; });
   }
 
   function subtitleChipsForCategory(c, list) {
@@ -1107,7 +1101,43 @@
     }
     var parent = list.find(function (p) { return p.id === c.parent_id; });
     var preset = parent ? (sectionPresetById(parent.id) || sectionPresetByTitle(parent.title)) : null;
-    return (preset && preset.subtitle_chips) || [];
+    if (preset && preset.subcategory_chips && preset.subcategory_chips[c.title]) {
+      return preset.subcategory_chips[c.title];
+    }
+    return [];
+  }
+
+  function titleOptionsForCategory(c, list, asTop) {
+    var used = {};
+    var parentId = asTop ? null : (c.parent_id || null);
+    list.forEach(function (x) {
+      if (x.id !== c.id && (x.parent_id || null) === parentId) used[x.title] = true;
+    });
+    var opts = [];
+    if (asTop || !c.parent_id) {
+      (presetsCache.sections || []).forEach(function (s) {
+        opts.push({
+          value: s.title,
+          label: s.title + (used[s.title] && c.title !== s.title ? ' (უკვეა)' : ''),
+          disabled: !!(used[s.title] && c.title !== s.title)
+        });
+      });
+    } else {
+      var parent = list.find(function (p) { return p.id === c.parent_id; });
+      var preset = parent ? (sectionPresetById(parent.id) || sectionPresetByTitle(parent.title)) : null;
+      ((preset && preset.subcategories) || []).forEach(function (t) {
+        opts.push({
+          value: t,
+          label: t + (used[t] && c.title !== t ? ' (უკვეა)' : ''),
+          disabled: !!(used[t] && c.title !== t)
+        });
+      });
+    }
+    if (c.title && !opts.some(function (o) { return o.value === c.title; })) {
+      opts.unshift({ value: c.title, label: c.title });
+    }
+    if (!opts.length) opts.push({ value: c.title || '', label: c.title || '—' });
+    return opts;
   }
 
   function cselectPairHtmlDisabled(fieldClass, pairs, current, modClass) {
@@ -1117,7 +1147,7 @@
     }
     var value = current || (list[0] && list[0].value) || '';
     var label = value;
-    list.forEach(function (p) { if (p.value === value) label = p.label.replace(/ \(გამოყენებული\)$/, ''); });
+    list.forEach(function (p) { if (p.value === value) label = p.label.replace(/ \(უკვეა\)$/, ''); });
     var opts = list.map(function (p) {
       return '<button type="button" class="cselect__opt' + (p.value === value ? ' is-active' : '') + (p.disabled ? ' is-disabled' : '') + '" role="option" data-value="' + esc(p.value) + '"' + (p.disabled ? ' disabled aria-disabled="true"' : '') + '>' + esc(p.label) + '</button>';
     }).join('');
@@ -1129,59 +1159,22 @@
     '</div>';
   }
 
-  function renderCategories() {
-    if (!document.getElementById('categoriesBody')) return Promise.resolve();
-    return callData('getCategories').then(function (list) {
-      var needsFix = (list || []).some(function (c) {
-        if (!c.parent_id) return !c.number || !/^\d{2}$/.test(String(c.number));
-        return !c.number || !/^\d{2}\.\d+$/.test(String(c.number));
-      });
-      if (needsFix && list && list.length) {
-        return persistCategories(list).then(function () { return callData('getCategories'); });
+  function switchHtml(on, cls) {
+    return '<button type="button" class="switch ' + (cls || '') + (on ? ' is-on' : '') + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '"><span class="switch__knob"></span></button>';
+  }
+
+  function ensureCanonOrder(list) {
+    var tops = list.filter(function (c) { return !c.parent_id; });
+    var byId = {};
+    tops.forEach(function (t) { byId[t.id] = t; });
+    var changed = false;
+    CANON_TOP.forEach(function (id, i) {
+      if (byId[id] && byId[id].sort_order !== i + 1) {
+        byId[id].sort_order = i + 1;
+        changed = true;
       }
-      return list;
-    }).then(function (list) {
-      categoriesCache = list || [];
-      var ordered = flattenCategoryTree(list);
-      var tops = list.filter(function (c) { return !c.parent_id; });
-      var body = document.getElementById('categoriesBody');
-      body.innerHTML = ordered.map(function (c) {
-        var isChild = !!c.parent_id;
-        var parentOpts = [{ value: '', label: '— მთავარი —' }].concat(
-          tops.filter(function (p) { return p.id !== c.id; }).map(function (p) {
-            return { value: p.id, label: (p.number ? p.number + ' ' : '') + p.title };
-          })
-        );
-        if (isChild && c.parent_id && !parentOpts.some(function (p) { return p.value === c.parent_id; })) {
-          var par = list.find(function (x) { return x.id === c.parent_id; });
-          if (par) parentOpts.push({ value: par.id, label: par.title });
-        }
-        var titleOpts = titleOptionsForCategory(c, list);
-        var subChips = subtitleChipsForCategory(c, list);
-        var subSelected = (c.subtitle || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-        return '<tr data-id="' + esc(c.id) + '" class="' + (isChild ? 'cat-row--child' : 'cat-row--top') + '" draggable="false">' +
-          '<td class="cat-order">' +
-            '<span class="drag-handle js-drag" title="გადაადგილება" draggable="true">⋮⋮</span>' +
-            '<button type="button" class="btn btn--sm btn--line js-up" title="ზემოთ">▲</button>' +
-            '<button type="button" class="btn btn--sm btn--line js-down" title="ქვემოთ">▼</button>' +
-          '</td>' +
-          '<td class="cat-num"><code>' + esc(c.number || '—') + '</code></td>' +
-          '<td class="cat-title' + (isChild ? ' cat-title--child' : '') + '">' +
-            (isChild ? '<span class="cat-branch">└ </span>' : '') +
-            cselectPairHtmlDisabled('js-title', titleOpts, c.title || '', 'cselect--wide') +
-          '</td>' +
-          '<td class="cat-sub" title="' + esc(c.subtitle || '') + '">' + toggleChipsHtml('js-sub', subChips, subSelected) +
-            (c.subtitle ? '<div class="cat-sub-full muted">' + esc(c.subtitle) + '</div>' : '') +
-          '</td>' +
-          '<td>' + cselectPairHtml('js-parent', parentOpts, c.parent_id || '', 'cselect--wide') + '</td>' +
-          '<td><input type="checkbox" class="js-vis" ' + (c.is_visible !== false ? 'checked' : '') + '></td>' +
-          '<td class="row-actions">' +
-            '<button type="button" class="btn btn--sm btn--blue js-save">შენახვა</button>' +
-            '<button type="button" class="btn btn--sm btn--danger js-del">წაშლა</button>' +
-          '</td></tr>';
-      }).join('') || '<tr><td colspan="7" class="muted">კატეგორიები არ არის</td></tr>';
-      bindToggles(body);
-    }).catch(function () {});
+    });
+    return changed;
   }
 
   function siblingsOf(list, cat) {
@@ -1190,139 +1183,357 @@
     }).sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
   }
 
-  function moveCategory(id, dir) {
-    return callData('getCategories').then(function (list) {
-      var cat = list.find(function (c) { return c.id === id; });
-      if (!cat) return;
-      var sibs = siblingsOf(list, cat);
-      var idx = sibs.findIndex(function (c) { return c.id === id; });
-      var swap = idx + dir;
-      if (swap < 0 || swap >= sibs.length) return list;
-      var a = sibs[idx];
-      var b = sibs[swap];
-      var tmp = a.sort_order;
-      a.sort_order = b.sort_order;
-      b.sort_order = tmp;
-      return persistCategories(list);
-    }).then(function () { return renderCategories(); });
+  function closeCatDrawer() {
+    var d = document.getElementById('catDrawer');
+    if (!d) return;
+    d.hidden = true;
+    d.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('drawer-open');
   }
 
-  document.getElementById('categoriesBody').addEventListener('click', function (e) {
-    if (e.target.closest('.cselect__opt.is-disabled')) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    if (e.target.closest('.cselect') && !e.target.closest('.js-save') && !e.target.classList.contains('js-save')) {
-      /* allow cselect; save/del handled below */
-    }
-    var tr = e.target.closest('tr[data-id]');
-    if (!tr) return;
-    var id = tr.getAttribute('data-id');
-    if (e.target.classList.contains('js-up')) {
-      moveCategory(id, -1).catch(function (err) { toast(err.message, 'err'); });
-      return;
-    }
-    if (e.target.classList.contains('js-down')) {
-      moveCategory(id, 1).catch(function (err) { toast(err.message, 'err'); });
-      return;
-    }
-    if (e.target.classList.contains('js-del')) {
-      callData('getCategories').then(function (cats) {
-        var cat = cats.find(function (c) { return c.id === id; });
-        if (!cat || !confirmDel(cat.title || id)) return Promise.reject(new Error('გაუქმებული'));
-        var kids = cats.filter(function (c) { return c.parent_id === id; });
-        var moveTo = null;
-        if (kids.length) {
-          var tops = cats.filter(function (c) { return !c.parent_id && c.id !== id; });
-          var choice = window.prompt(
-            'სექციას აქვს ' + kids.length + ' ქვეკატეგორია.\n' +
-            'ჩაწერე მშობლის id გადასატანად, ან DELETE — ქვეკატეგორიების წასაშლელად:\n' +
-            tops.map(function (c) { return c.id + ' — ' + c.title; }).join('\n'),
-            tops[0] ? tops[0].id : 'DELETE'
-          );
-          if (choice === null) return Promise.reject(new Error('გაუქმებული'));
-          choice = choice.trim();
-          if (choice.toUpperCase() === 'DELETE') {
-            var chain = Promise.resolve();
-            kids.forEach(function (k) {
-              chain = chain.then(function () { return callData('deleteCategory', k.id, { moveTo: null }); });
+  function openCatDrawer(title, bodyHtml) {
+    var d = document.getElementById('catDrawer');
+    document.getElementById('catDrawerTitle').textContent = title;
+    document.getElementById('catDrawerBody').innerHTML = bodyHtml;
+    d.hidden = false;
+    d.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('drawer-open');
+  }
+
+  function renderCategories() {
+    var host = document.getElementById('categoriesTree');
+    if (!host) return Promise.resolve();
+    return callData('getCategories').then(function (list) {
+      list = list || [];
+      var needsFix = list.some(function (c) {
+        if (!c.parent_id) return !c.number || !/^\d{2}$/.test(String(c.number));
+        return !c.number || !/^\d{2}\.\d+$/.test(String(c.number));
+      }) || ensureCanonOrder(list);
+      if (needsFix && list.length) {
+        return persistCategories(list).then(function () { return callData('getCategories'); });
+      }
+      return list;
+    }).then(function (list) {
+      categoriesCache = list || [];
+      var tops = list.filter(function (c) { return !c.parent_id; })
+        .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
+      if (!tops.length) {
+        host.innerHTML = '<p class="muted">სექციები ჯერ არ არის.</p>';
+        return;
+      }
+      host.innerHTML = tops.map(function (sec) {
+        var kids = list.filter(function (c) { return c.parent_id === sec.id; })
+          .sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
+        var kidsHtml = kids.map(function (k) {
+          return '<div class="cat-subrow" data-id="' + esc(k.id) + '" data-parent="' + esc(sec.id) + '">' +
+            '<span class="drag-handle js-drag" draggable="true" title="გადაათრიე">⋮⋮</span>' +
+            '<span class="cat-badge cat-badge--sm">' + esc(k.number || '') + '</span>' +
+            '<div class="cat-subrow__text">' +
+              '<b>' + esc(k.title) + '</b>' +
+              (k.subtitle ? '<span class="muted">' + esc(k.subtitle) + '</span>' : '') +
+            '</div>' +
+            switchHtml(k.is_visible !== false, 'js-vis-toggle') +
+            '<div class="cat-actions">' +
+              '<button type="button" class="iconbtn js-edit" title="რედაქტირება" aria-label="რედაქტირება">✎</button>' +
+              '<button type="button" class="iconbtn iconbtn--danger js-del" title="წაშლა" aria-label="წაშლა">🗑</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        return '<article class="cat-card" data-id="' + esc(sec.id) + '">' +
+          '<div class="cat-card__head">' +
+            '<span class="drag-handle js-drag" draggable="true" title="გადაათრიე">⋮⋮</span>' +
+            '<span class="cat-badge">' + esc(sec.number || '') + '</span>' +
+            '<div class="cat-card__titles">' +
+              '<h3>' + esc(sec.title) + '</h3>' +
+              (sec.subtitle ? '<p class="muted">' + esc(sec.subtitle) + '</p>' : '') +
+            '</div>' +
+            '<div class="cat-card__right">' +
+              '<span class="cat-vis-label">საიტზე ჩანს</span>' +
+              switchHtml(sec.is_visible !== false, 'js-vis-toggle') +
+              '<div class="cat-actions">' +
+                '<button type="button" class="iconbtn js-edit" title="რედაქტირება" aria-label="რედაქტირება">✎</button>' +
+                '<button type="button" class="iconbtn iconbtn--danger js-del" title="წაშლა" aria-label="წაშლა">🗑</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cat-card__subs" data-parent="' + esc(sec.id) + '">' + kidsHtml + '</div>' +
+          '<button type="button" class="btn btn--line btn--sm cat-add-sub js-add-sub" data-parent="' + esc(sec.id) + '">+ ქვეკატეგორიის დამატება</button>' +
+        '</article>';
+      }).join('');
+    }).catch(function (err) { toast(err.message, 'err'); });
+  }
+
+  function openCategoryEditor(id, forceParent) {
+    callData('getCategories').then(function (list) {
+      categoriesCache = list || [];
+      var isNew = !id;
+      var c = id ? (list.find(function (x) { return x.id === id; }) || null) : {
+        id: '',
+        title: '',
+        subtitle: '',
+        parent_id: forceParent || null,
+        is_visible: true,
+        sort_order: 1,
+        number: ''
+      };
+      if (!c) { toast('კატეგორია ვერ მოიძებნა', 'err'); return; }
+      var asTop = !c.parent_id;
+      var tops = list.filter(function (x) { return !x.parent_id && x.id !== c.id; });
+      var belongOpts = [{ value: '', label: 'ცალკე სექცია (მთავარ გვერდზე)' }].concat(
+        tops.map(function (t) { return { value: t.id, label: t.title }; })
+      );
+      if (c.parent_id && !belongOpts.some(function (o) { return o.value === c.parent_id; })) {
+        var par = list.find(function (x) { return x.id === c.parent_id; });
+        if (par) belongOpts.push({ value: par.id, label: par.title });
+      }
+      var draft = {
+        id: c.id,
+        title: c.title,
+        subtitle: c.subtitle || '',
+        parent_id: c.parent_id || null,
+        is_visible: c.is_visible !== false,
+        isNew: isNew
+      };
+      function chipsForDraft() {
+        return subtitleChipsForCategory({
+          id: draft.id,
+          title: draft.title,
+          parent_id: draft.parent_id
+        }, list.map(function (x) {
+          return x.id === draft.id ? Object.assign({}, x, draft) : x;
+        }).concat(draft.isNew ? [Object.assign({}, draft, { id: '__new__' })] : []));
+      }
+      function titleOpts() {
+        return titleOptionsForCategory({
+          id: draft.id || '__new__',
+          title: draft.title,
+          parent_id: draft.parent_id
+        }, list, !draft.parent_id);
+      }
+      function paint() {
+        var chips = chipsForDraft();
+        var selected = selectedChipsFromSubtitle(draft.subtitle, chips);
+        openCatDrawer(isNew ? (draft.parent_id ? 'ახალი ქვეკატეგორია' : 'ახალი სექცია') : 'რედაქტირება',
+          '<form class="cat-form" id="catEditForm">' +
+            '<label class="cat-field"><span class="cat-field__lab">სახელი</span>' +
+              cselectPairHtmlDisabled('js-name', titleOpts(), draft.title || '', 'cselect--wide') +
+            '</label>' +
+            '<div class="cat-field"><span class="cat-field__lab">მოკლე აღწერა (ჩანს ბარათზე)</span>' +
+              toggleChipsHtml('js-desc', chips, selected) +
+              '<p class="cat-preview muted">გადახედვა: <b id="catPreviewText">' + esc(draft.subtitle || '—') + '</b></p>' +
+            '</div>' +
+            '<label class="cat-field"><span class="cat-field__lab">რომელ სექციას ეკუთვნის</span>' +
+              cselectPairHtml('js-belong', belongOpts, draft.parent_id || '', 'cselect--wide') +
+            '</label>' +
+            '<div class="cat-field cat-field--row">' +
+              '<span class="cat-field__lab">საიტზე ჩანს</span>' +
+              switchHtml(draft.is_visible, 'js-drawer-vis') +
+            '</div>' +
+            '<div class="cat-drawer__actions">' +
+              '<button type="submit" class="btn btn--blue">შენახვა</button>' +
+              '<button type="button" class="btn btn--line" data-close-drawer>გაუქმება</button>' +
+            '</div>' +
+          '</form>');
+        var form = document.getElementById('catEditForm');
+        bindToggles(form);
+        function syncPreview() {
+          var vals = readToggles(form, 'js-desc');
+          draft.subtitle = vals.join(', ');
+          var el = document.getElementById('catPreviewText');
+          if (el) el.textContent = draft.subtitle || '—';
+        }
+        form.addEventListener('toggleschange', syncPreview);
+        form.addEventListener('click', function (e) {
+          if (e.target.closest('.js-drawer-vis')) {
+            e.preventDefault();
+            var sw = e.target.closest('.js-drawer-vis');
+            draft.is_visible = !sw.classList.contains('is-on');
+            sw.classList.toggle('is-on', draft.is_visible);
+            sw.setAttribute('aria-checked', draft.is_visible ? 'true' : 'false');
+            return;
+          }
+          if (e.target.closest('.cselect.js-belong .cselect__opt')) {
+            setTimeout(function () {
+              draft.parent_id = cselectValue(form, 'js-belong') || null;
+              draft.title = '';
+              paint();
+            }, 0);
+          }
+          if (e.target.closest('.cselect.js-name .cselect__opt')) {
+            setTimeout(function () {
+              draft.title = cselectValue(form, 'js-name');
+              var chips = chipsForDraft();
+              draft.subtitle = selectedChipsFromSubtitle(draft.subtitle, chips).join(', ');
+              paint();
+            }, 0);
+          }
+        });
+        form.onsubmit = function (ev) {
+          ev.preventDefault();
+          draft.title = cselectValue(form, 'js-name').trim();
+          draft.parent_id = cselectValue(form, 'js-belong') || null;
+          draft.subtitle = readToggles(form, 'js-desc').join(', ');
+          if (!draft.title) { toast('აირჩიე სახელი', 'err'); return; }
+          if (draft.parent_id === draft.id) { toast('სექცია საკუთარ თავს ვერ ეკუთვნის', 'err'); return; }
+          callData('getCategories').then(function (all) {
+            var dup = all.some(function (x) {
+              return x.id !== draft.id && x.title === draft.title && (x.parent_id || null) === (draft.parent_id || null);
             });
-            return chain.then(function () { return callData('deleteCategory', id, { moveTo: null }); });
-          }
-          moveTo = choice || null;
-        }
-        return callData('deleteCategory', id, { moveTo: moveTo }).then(function () {
-          return callData('getCategories').then(function (list) {
-            return persistCategories(list);
+            if (dup) return Promise.reject(new Error('ამ სექციაში იგივე სახელი უკვეა'));
+            if (draft.parent_id) {
+              var parentRow = all.find(function (x) { return x.id === draft.parent_id; });
+              if (parentRow && parentRow.parent_id) {
+                return Promise.reject(new Error('მხოლოდ მთავარ სექციას შეიძლება ჰქონდეს ქვეკატეგორია'));
+              }
+              if (!draft.isNew && all.some(function (x) { return x.parent_id === draft.id; })) {
+                return Promise.reject(new Error('ქვეკატეგორიების მქონე სექცია სხვა სექციაში ვერ გადავა'));
+              }
+            }
+            var payload;
+            if (draft.isNew) {
+              var newId = slugifyId(draft.title);
+              if (all.some(function (x) { return x.id === newId; })) newId = newId + '-' + Date.now().toString(36).slice(-4);
+              var sibs = all.filter(function (x) {
+                return draft.parent_id ? x.parent_id === draft.parent_id : !x.parent_id;
+              });
+              payload = {
+                id: newId,
+                title: draft.title,
+                subtitle: draft.subtitle,
+                parent_id: draft.parent_id,
+                is_visible: draft.is_visible,
+                sort_order: sibs.length + 1,
+                number: ''
+              };
+              return callData('saveCategory', payload).then(function () {
+                return callData('getCategories').then(function (next) { return persistCategories(next); });
+              });
+            }
+            var prev = all.find(function (x) { return x.id === draft.id; }) || {};
+            payload = Object.assign({}, prev, {
+              title: draft.title,
+              subtitle: draft.subtitle,
+              parent_id: draft.parent_id,
+              is_visible: draft.is_visible
+            });
+            all = all.map(function (x) { return x.id === draft.id ? Object.assign({}, x, payload) : x; });
+            return persistCategories(all);
+          }).then(function () {
+            toast('შენახულია ✓');
+            closeCatDrawer();
+            return renderCategories();
+          }).catch(function (err) { toast(err.message, 'err'); });
+        };
+      }
+      paint();
+    }).catch(function (err) { toast(err.message, 'err'); });
+  }
+
+  function deleteCategoryFlow(id) {
+    callData('getCategories').then(function (cats) {
+      var cat = cats.find(function (c) { return c.id === id; });
+      if (!cat || !confirmDel(cat.title || id)) return Promise.reject(new Error('გაუქმებული'));
+      var kids = cats.filter(function (c) { return c.parent_id === id; });
+      if (kids.length) {
+        var tops = cats.filter(function (c) { return !c.parent_id && c.id !== id; });
+        var labels = tops.map(function (c, i) { return (i + 1) + ') ' + c.title; }).join('\n');
+        var choice = window.prompt(
+          '„' + cat.title + '“-ს აქვს ' + kids.length + ' ქვეკატეგორია.\n' +
+          'ჩაწერე სექციის ნომერი გადასატანად, ან წაშლა — ქვეკატეგორიების წასაშლელად:\n' + labels,
+          tops[0] ? '1' : 'წაშლა'
+        );
+        if (choice === null) return Promise.reject(new Error('გაუქმებული'));
+        choice = choice.trim();
+        if (choice === 'წაშლა' || choice.toLowerCase() === 'delete') {
+          var chain = Promise.resolve();
+          kids.forEach(function (k) {
+            chain = chain.then(function () { return callData('deleteCategory', k.id, { moveTo: null }); });
           });
-        });
-      }).then(function () { toast('წაიშალა'); return renderCategories(); })
-        .catch(function (err) { if (err.message !== 'გაუქმებული') toast(err.message, 'err'); });
+          return chain.then(function () { return callData('deleteCategory', id, { moveTo: null }); });
+        }
+        var idx = Number(choice) - 1;
+        var moveTo = tops[idx] ? tops[idx].id : null;
+        if (!moveTo) return Promise.reject(new Error('არასწორი არჩევანი'));
+        return callData('deleteCategory', id, { moveTo: moveTo });
+      }
+      return callData('deleteCategory', id, { moveTo: null });
+    }).then(function () {
+      return callData('getCategories').then(function (list) { return persistCategories(list); });
+    }).then(function () {
+      toast('წაიშალა');
+      return renderCategories();
+    }).catch(function (err) {
+      if (err.message !== 'გაუქმებული') toast(err.message, 'err');
+    });
+  }
+
+  document.getElementById('categoriesTree').addEventListener('click', function (e) {
+    var row = e.target.closest('[data-id]');
+    if (e.target.closest('.js-add-sub')) {
+      var pid = e.target.closest('.js-add-sub').getAttribute('data-parent');
+      openCategoryEditor(null, pid);
       return;
     }
-    if (e.target.classList.contains('js-save')) {
+    if (!row) return;
+    var id = row.getAttribute('data-id');
+    if (e.target.closest('.js-edit')) {
+      openCategoryEditor(id);
+      return;
+    }
+    if (e.target.closest('.js-del')) {
+      deleteCategoryFlow(id);
+      return;
+    }
+    if (e.target.closest('.js-vis-toggle')) {
+      e.preventDefault();
+      var sw = e.target.closest('.js-vis-toggle');
+      var next = !sw.classList.contains('is-on');
       callData('getCategories').then(function (list) {
-        var prev = list.find(function (x) { return x.id === id; }) || {};
-        var parent = cselectValue(tr, 'js-parent') || null;
-        if (parent === id) {
-          return Promise.reject(new Error('კატეგორია საკუთარი მშობელი ვერ იქნება'));
-        }
-        if (parent) {
-          var parentRow = list.find(function (x) { return x.id === parent; });
-          if (parentRow && parentRow.parent_id) {
-            return Promise.reject(new Error('მაქს. სიღრმე 2ა — მხოლოდ მთავარი სექცია შეიძლება იყოს მშობელი'));
-          }
-          var kidsOfSelf = list.some(function (x) { return x.parent_id === id; });
-          if (kidsOfSelf) {
-            return Promise.reject(new Error('ქვეკატეგორიების მქონე სექცია სხვა სექციის შვილი ვერ გახდება'));
-          }
-        }
-        var title = cselectValue(tr, 'js-title').trim();
-        if (!title) return Promise.reject(new Error('სათაური სავალდებულოა'));
-        var dup = list.some(function (x) {
-          return x.id !== id && x.title === title && (x.parent_id || null) === parent;
-        });
-        if (dup) return Promise.reject(new Error('ამ დონეზე იგივე სათაური უკვე არსებობს'));
-        var subtitle = readToggles(tr, 'js-sub').join(', ');
-        var payload = Object.assign({}, prev, {
-          id: id,
-          title: title,
-          subtitle: subtitle,
-          parent_id: parent,
-          is_visible: tr.querySelector('.js-vis').checked
-        });
-        list = list.map(function (x) { return x.id === id ? Object.assign({}, x, payload) : x; });
-        return persistCategories(list);
-      }).then(function () { toast('შენახულია'); return renderCategories(); })
-        .catch(function (err) { toast(err.message, 'err'); });
+        var cat = list.find(function (c) { return c.id === id; });
+        if (!cat) return;
+        cat.is_visible = next;
+        return callData('saveCategory', cat);
+      }).then(function () {
+        sw.classList.toggle('is-on', next);
+        sw.setAttribute('aria-checked', next ? 'true' : 'false');
+        toast('შენახულია ✓');
+      }).catch(function (err) { toast(err.message, 'err'); });
     }
   });
 
-  // Drag reorder within same level
+  document.getElementById('addSectionBtn').addEventListener('click', function () {
+    openCategoryEditor(null, null);
+  });
+
+  document.getElementById('catDrawer').addEventListener('click', function (e) {
+    if (e.target.closest('[data-close-drawer]')) closeCatDrawer();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeCatDrawer();
+  });
+
+  // Drag reorder (sections among sections; subs among same parent)
   (function () {
     var dragId = null;
-    var body = document.getElementById('categoriesBody');
-    body.addEventListener('dragstart', function (e) {
+    var host = document.getElementById('categoriesTree');
+    host.addEventListener('dragstart', function (e) {
       var handle = e.target.closest('.js-drag');
       if (!handle) { e.preventDefault(); return; }
-      var tr = handle.closest('tr[data-id]');
-      dragId = tr.getAttribute('data-id');
+      var row = handle.closest('[data-id]');
+      dragId = row.getAttribute('data-id');
       e.dataTransfer.setData('text/plain', dragId);
-      tr.classList.add('is-dragging');
+      row.classList.add('is-dragging');
     });
-    body.addEventListener('dragend', function () {
-      body.querySelectorAll('.is-dragging').forEach(function (el) { el.classList.remove('is-dragging'); });
+    host.addEventListener('dragend', function () {
+      host.querySelectorAll('.is-dragging').forEach(function (el) { el.classList.remove('is-dragging'); });
       dragId = null;
     });
-    body.addEventListener('dragover', function (e) {
+    host.addEventListener('dragover', function (e) { e.preventDefault(); });
+    host.addEventListener('drop', function (e) {
       e.preventDefault();
-    });
-    body.addEventListener('drop', function (e) {
-      e.preventDefault();
-      var targetTr = e.target.closest('tr[data-id]');
-      if (!targetTr || !dragId) return;
-      var targetId = targetTr.getAttribute('data-id');
+      var target = e.target.closest('[data-id]');
+      if (!target || !dragId) return;
+      var targetId = target.getAttribute('data-id');
       if (targetId === dragId) return;
       callData('getCategories').then(function (list) {
         var a = list.find(function (c) { return c.id === dragId; });
@@ -1342,92 +1553,6 @@
       }).catch(function (err) { toast(err.message, 'err'); });
     });
   })();
-
-  document.getElementById('addCategoryBtn').addEventListener('click', function () {
-    openModalShell('ახალი კატეგორია',
-      '<form class="form-grid" id="newCatForm">' +
-        '<label>მშობელი ' + cselectPairHtml('js-new-parent',
-          [{ value: '', label: '— მთავარი —' }].concat(
-            categoriesCache.filter(function (c) { return !c.parent_id; }).map(function (c) {
-              return { value: c.id, label: (c.number ? c.number + ' ' : '') + c.title };
-            })
-          ), '', 'cselect--wide') + '</label>' +
-        '<label>სათაური <select name="title" id="newCatTitle" class="adm-input"></select></label>' +
-        '<div class="section-label">ქვესათაური</div><div id="newCatSubs"></div>' +
-        '<div class="row-actions"><button type="submit" class="btn btn--blue">დამატება</button></div>' +
-      '</form>');
-    var form = document.getElementById('newCatForm');
-    function fillTitleOptions() {
-      var parent = cselectValue(form, 'js-new-parent');
-      var sel = document.getElementById('newCatTitle');
-      var used = {};
-      categoriesCache.forEach(function (c) {
-        if ((c.parent_id || '') === (parent || '')) used[c.title] = true;
-      });
-      var titles = [];
-      if (!parent) {
-        titles = (presetsCache.sections || []).map(function (s) { return s.title; });
-      } else {
-        var par = categoriesCache.find(function (c) { return c.id === parent; });
-        var preset = par ? (sectionPresetById(par.id) || sectionPresetByTitle(par.title)) : null;
-        titles = (preset && preset.subcategories) || [];
-      }
-      sel.innerHTML = titles.map(function (t) {
-        return '<option value="' + esc(t) + '"' + (used[t] ? ' disabled' : '') + '>' + esc(t) + (used[t] ? ' (გამოყენებული)' : '') + '</option>';
-      }).join('') || '<option value="">—</option>';
-      fillSubChips();
-    }
-    function fillSubChips() {
-      var parent = cselectValue(form, 'js-new-parent');
-      var title = document.getElementById('newCatTitle').value;
-      var chips = [];
-      if (!parent) {
-        var preset = sectionPresetByTitle(title);
-        chips = (preset && preset.subtitle_chips) || [];
-      } else {
-        var par = categoriesCache.find(function (c) { return c.id === parent; });
-        var preset = par ? (sectionPresetById(par.id) || sectionPresetByTitle(par.title)) : null;
-        chips = (preset && preset.subtitle_chips) || [];
-      }
-      document.getElementById('newCatSubs').innerHTML = toggleChipsHtml('js-new-sub', chips, []);
-      bindToggles(document.getElementById('newCatSubs'));
-    }
-    fillTitleOptions();
-    form.addEventListener('click', function (e) {
-      if (e.target.closest('.cselect.js-new-parent .cselect__opt')) setTimeout(fillTitleOptions, 0);
-    });
-    document.getElementById('newCatTitle').addEventListener('change', fillSubChips);
-    form.onsubmit = function (ev) {
-      ev.preventDefault();
-      var parent = cselectValue(form, 'js-new-parent') || null;
-      var title = document.getElementById('newCatTitle').value.trim();
-      if (!title) { toast('აირჩიე სათაური', 'err'); return; }
-      var subtitle = readToggles(form, 'js-new-sub').join(', ');
-      var id = slugifyId(title);
-      callData('getCategories').then(function (list) {
-        if (list.some(function (c) { return c.id === id; })) id = id + '-' + Date.now().toString(36).slice(-4);
-        if (list.some(function (c) { return c.title === title && (c.parent_id || null) === parent; })) {
-          return Promise.reject(new Error('დუბლიკატი სათაური'));
-        }
-        var sibs = list.filter(function (c) { return parent ? c.parent_id === parent : !c.parent_id; });
-        return callData('saveCategory', {
-          id: id,
-          title: title,
-          subtitle: subtitle,
-          parent_id: parent,
-          sort_order: sibs.length + 1,
-          is_visible: true,
-          number: ''
-        }).then(function () {
-          return callData('getCategories').then(function (all) { return persistCategories(all); });
-        });
-      }).then(function () {
-        toast('დაემატა');
-        closeModal();
-        return renderCategories();
-      }).catch(function (err) { toast(err.message, 'err'); });
-    };
-  });
 
   /* ---------- presets ---------- */
   function renderPresets() {
@@ -1449,7 +1574,7 @@
           '</div>' +
           '<div class="section-label">ქვეკატეგორიები <button type="button" class="btn btn--sm btn--line js-ps-add-sub">+</button></div>' +
           '<div class="list-editor js-ps-subs">' + stringListHtml(s.subcategories || []) + '</div>' +
-          '<div class="section-label">ქვესათაურის ჩიპები <button type="button" class="btn btn--sm btn--line js-ps-add-chip">+</button></div>' +
+          '<div class="section-label">მოკლე აღწერის ჩიპები <button type="button" class="btn btn--sm btn--line js-ps-add-chip">+</button></div>' +
           '<div class="list-editor js-ps-chips">' + stringListHtml(s.subtitle_chips || []) + '</div>' +
         '</div>';
       }).join('') +

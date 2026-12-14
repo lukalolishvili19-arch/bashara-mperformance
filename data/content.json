@@ -312,7 +312,8 @@
       "title": "ძრავის ტიუნინგი",
       "subtitle": "ინდივიდუალური, BM3, MHD, MGFlasher",
       "sort_order": 1,
-      "is_visible": true
+      "is_visible": true,
+      "parent_id": null
     },
     {
       "id": "transmission-tuning",
@@ -320,7 +321,8 @@
       "title": "გადაცემათა ტიუნინგი",
       "subtitle": "როგორც ინდივიდუალური, ასევე xHP",
       "sort_order": 2,
-      "is_visible": true
+      "is_visible": true,
+      "parent_id": null
     },
     {
       "id": "bmw-coding",
@@ -328,7 +330,8 @@
       "title": "BMW კოდირება",
       "subtitle": "ნებისმიერი ჩეკის მოგვარება / გაუქმება",
       "sort_order": 3,
-      "is_visible": true
+      "is_visible": true,
+      "parent_id": null
     },
     {
       "id": "bmw-service",
@@ -336,7 +339,8 @@
       "title": "BMW სერვისი",
       "subtitle": "ძრავისა და ელექტროობის შემოწმება",
       "sort_order": 4,
-      "is_visible": true
+      "is_visible": true,
+      "parent_id": null
     },
     {
       "id": "cooling-system",
@@ -1310,7 +1314,32 @@
         ],
         "subtitle_chips": [
           "ძრავისა და ელექტროობის შემოწმება"
-        ]
+        ],
+        "subcategory_chips": {
+          "გაგრილების სისტემა": [
+            "ჰაერის გამოშვება (bleeding)",
+            "ანტიფრიზის შეცვლა",
+            "ტუმბო და თერმოსტატი"
+          ],
+          "ზეთის სისტემა": [
+            "ზეთის შეცვლა",
+            "ფილტრი"
+          ],
+          "ჯაჭვის შემოწმება": [
+            "ჯაჭვის დიაგნოსტიკა"
+          ],
+          "ენდოსკოპია": [
+            "ცილინდრების შემოწმება"
+          ],
+          "კომპრესიის შემოწმება": [
+            "კომპრესია",
+            "ზეთის წნევა"
+          ],
+          "ელექტროობა / დიაგნოსტიკა": [
+            "დიაგნოსტიკა",
+            "ელექტროობა"
+          ]
+        }
       }
     ],
     "engines": [
