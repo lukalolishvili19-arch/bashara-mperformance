@@ -139,9 +139,13 @@ td input[type="number"],td input[type="text"],.adm-input{width:100%;max-width:12
 .gallery-pick img{width:100%;height:100%;object-fit:cover}
 .gallery-pick input{position:absolute;opacity:0}
 
-.proj-imgs{display:grid;gap:8px}
+.proj-imgs,.proj-hp{display:grid;gap:8px}
 .proj-imgs__lab{font-size:13px;font-weight:700;color:var(--soft)}
 .proj-imgs__hint{font-size:12px;margin:0}
+.pcard__hp{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:13px;color:var(--soft)}
+.pcard__hp b{color:#fff}
+.pcard__hp .blue,.pcard__hp b.blue{color:var(--blue)}
+.pcard__hp em{color:var(--muted);font-style:normal}
 .proj-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:4px}
 .proj-thumb{position:relative;border:2px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1;background:#0a0d18;cursor:grab}
 .proj-thumb.is-cover{border-color:var(--blue);box-shadow:0 0 0 2px rgba(63,180,255,.25)}

@@ -748,8 +748,21 @@
             '<div class="pcard__media">' + (cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy">' : 'ფოტო არაა') + '</div>' +
             '<div class="pcard__body">' +
               '<div><h3>' + esc(p.title || (p.car_make + ' ' + p.car_model)) + '</h3>' +
-              '<span class="muted" style="font-size:12px">' + esc(p.description || '') + '</span></div>' +
-              '<div class="pcard__tags">' + (p.work_done || []).map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>' +
+              '<span class="muted" style="font-size:12px">' + esc(p.description || '') + '</span>' +
+              ((p.hpStock != null || p.hpTuned != null)
+                ? '<p class="pcard__hp">' +
+                    (p.hpStock != null ? '<span>სტოკი <b>' + esc(p.hpStock) + '</b></span>' : '') +
+                    (p.hpStock != null && p.hpTuned != null ? '<em>→</em>' : '') +
+                    (p.hpTuned != null ? '<span>ტიუნინგი <b class="blue">' + esc(p.hpTuned) + '</b></span>' : '') +
+                  '</p>'
+                : '') +
+              '</div>' +
+              '<div class="pcard__tags">' +
+                (p.stage != null && p.stage !== ''
+                  ? '<span>' + (String(p.stage) === 'individual' ? 'ინდივიდუალური' : ('Stage ' + esc(p.stage))) + '</span>'
+                  : '') +
+                (p.work_done || []).map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') +
+              '</div>' +
               '<div>' + (p.is_published
                 ? '<span class="badge badge--ok">გამოქვეყნებული</span>'
                 : '<span class="badge badge--off">დრაფტი</span>') + '</div>' +
@@ -847,7 +860,21 @@
               '</div>' +
               '<div class="form-row">' +
                 '<label>სერია<select name="series"><option value="F"' + (p.series === 'F' ? ' selected' : '') + '>F</option><option value="G"' + (p.series === 'G' ? ' selected' : '') + '>G</option><option value="E"' + (p.series === 'E' ? ' selected' : '') + '>E</option></select></label>' +
-                '<label>სტეიჯი<input type="number" name="stage" min="1" max="3" value="' + (p.stage != null ? p.stage : '') + '"></label>' +
+                '<label>სტეიჯი<select name="stage">' +
+                  '<option value=""' + (p.stage == null || p.stage === '' ? ' selected' : '') + '>—</option>' +
+                  '<option value="1"' + (String(p.stage) === '1' ? ' selected' : '') + '>Stage 1</option>' +
+                  '<option value="2"' + (String(p.stage) === '2' ? ' selected' : '') + '>Stage 2</option>' +
+                  '<option value="3"' + (String(p.stage) === '3' ? ' selected' : '') + '>Stage 3</option>' +
+                  '<option value="individual"' + (String(p.stage) === 'individual' ? ' selected' : '') + '>ინდივიდუალური</option>' +
+                '</select></label>' +
+              '</div>' +
+              '<div class="proj-hp">' +
+                '<span class="proj-imgs__lab">ცხენის ძალა</span>' +
+                '<p class="muted proj-imgs__hint">სტოკი — რამდენი ცხ.ძ. იყო; ტიუნინგი — რამდენი არის ახლა.</p>' +
+                '<div class="form-row">' +
+                  '<label>სტოკი (ცხ.ძ.)<input type="number" name="hpStock" min="0" step="1" value="' + (p.hpStock != null ? p.hpStock : '') + '" placeholder="მაგ. 431"></label>' +
+                  '<label>ტიუნინგის შემდეგ (ცხ.ძ.)<input type="number" name="hpTuned" min="0" step="1" value="' + (p.hpTuned != null ? p.hpTuned : '') + '" placeholder="მაგ. 520"></label>' +
+                '</div>' +
               '</div>' +
               '<label>რიგი<input type="number" name="sort_order" value="' + (p.sort_order != null ? p.sort_order : 1) + '"></label>' +
               '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:700;color:var(--soft);font-size:13px">შესრულებული სამუშაო</span><button type="button" class="btn btn--sm btn--line" id="addWork">+</button></div><div class="work-list" id="workList">' + workHtml + '</div></div>' +
@@ -1017,6 +1044,11 @@
         var work = Array.prototype.map.call(f.querySelectorAll('.js-work'), function (i) { return i.value.trim(); }).filter(Boolean);
         var yearRaw = f.year.value.trim();
         var stageRaw = f.stage.value.trim();
+        var hpStockRaw = f.hpStock.value.trim();
+        var hpTunedRaw = f.hpTuned.value.trim();
+        var stageVal = null;
+        if (stageRaw === 'individual') stageVal = 'individual';
+        else if (stageRaw !== '') stageVal = Number(stageRaw);
         var payload = {
           id: p.id || undefined,
           car_make: f.car_make.value.trim(),
@@ -1032,11 +1064,11 @@
           chassis: f.chassis.value.trim(),
           engine: f.engine.value.trim(),
           series: f.series.value,
-          stage: stageRaw === '' ? null : Number(stageRaw),
+          stage: stageVal,
           verified: f.verified.checked,
           created_at: p.created_at,
-          hpStock: p.hpStock != null ? p.hpStock : null,
-          hpTuned: p.hpTuned != null ? p.hpTuned : null,
+          hpStock: hpStockRaw === '' ? null : Number(hpStockRaw),
+          hpTuned: hpTunedRaw === '' ? null : Number(hpTunedRaw),
           t0_100: p.t0_100 != null ? p.t0_100 : null,
           t100_200: p.t100_200 != null ? p.t100_200 : null,
           quarterMile: p.quarterMile != null ? p.quarterMile : null

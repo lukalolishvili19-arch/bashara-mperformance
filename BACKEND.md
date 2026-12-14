@@ -47,7 +47,7 @@ Local mode (`ADAPTER: 'local'`) reads `data/content.json`, stores admin edits in
 | `sort_order` | number | Ascending |
 | `created_at` | ISO string | |
 
-Optional display fields already used on the site: `chassis`, `series`, `engine`, `stage`, `verified`, `hpStock`, `hpTuned`, `t0_100`, `t100_200`, `quarterMile`.
+Optional display fields already used on the site: `chassis`, `series`, `engine`, `stage` (`1`|`2`|`3`|`"individual"`), `verified`, `hpStock`, `hpTuned` (ცხ.ძ. სტოკი → ტიუნინგი), `t0_100`, `t100_200`, `quarterMile`.
 
 ### `media` (library index)
 
