@@ -32,28 +32,41 @@
   <div class="wrap">
     <div class="head head--stack"><div><span class="kicker"><i class="mstripe"></i>გზამკვლევი</span><h2>BMW-ს ტიუნინგის გზამკვლევი</h2></div><p class="muted">სხვადასხვა თაობის BMW-სთვის — მოკლედ, რომელი ძრავები რა სერიაშია.</p></div>
     <div class="guides">
-      <article class="gcard">
+      <article class="gcard" data-generation="E">
         <h3>E სერია</h3>
         <p>ძირითადი ძრავები N54 და N55. ამ სერიაზე სამუშაო დასტურდება კონსულტაციაზე.</p>
         <div class="engines"><span>N54</span><span>N55</span></div>
-        <a class="btn btn--line btn--sm" href="#">გზამკვლევის ნახვა →</a>
+        <a class="btn btn--line btn--sm" href="guide.html?gen=E#guide-library" data-guide-gen="E">გზამკვლევის ნახვა →</a>
         <p class="concept-badge">დიზაინის კონცეპტი / შეივსება კლიენტის მასალით</p>
       </article>
-      <article class="gcard">
+      <article class="gcard" data-generation="F">
         <h3>F სერია</h3>
         <p>N, S და B ტიპის ძრავები — მათ შორის N20, N55, S55, N63, S63, B48 და B58.</p>
         <div class="engines"><span>N20</span><span>N55</span><span>S55</span><span>N63</span><span>S63</span><span>B48</span><span>B58</span></div>
-        <a class="btn btn--line btn--sm" href="#">გზამკვლევის ნახვა →</a>
+        <a class="btn btn--line btn--sm" href="guide.html?gen=F#guide-library" data-guide-gen="F">გზამკვლევის ნახვა →</a>
         <p class="concept-badge">დიზაინის კონცეპტი / შეივსება კლიენტის მასალით</p>
       </article>
-      <article class="gcard">
+      <article class="gcard" data-generation="G">
         <h3>G სერია</h3>
         <p>B და S ტიპის ძრავები — მათ შორის B48, B58, S58, S63 და N63.</p>
         <div class="engines"><span>B48</span><span>B58</span><span>S58</span><span>S63</span><span>N63</span></div>
-        <a class="btn btn--line btn--sm" href="#">გზამკვლევის ნახვა →</a>
+        <a class="btn btn--line btn--sm" href="guide.html?gen=G#guide-library" data-guide-gen="G">გზამკვლევის ნახვა →</a>
         <p class="concept-badge">დიზაინის კონცეპტი / შეივსება კლიენტის მასალით</p>
       </article>
     </div>
+  </div>
+</section>
+
+<section class="section" id="guide-library">
+  <div class="wrap">
+    <div class="head head--stack">
+      <div><span class="kicker"><i class="mstripe"></i>სახელმძღვანელოები</span><h2>გამოქვეყნებული გზამკვლევები</h2></div>
+      <p class="muted">აირჩიე თაობა, ძრავი ან კატეგორია. დააჭირე სათაურს ინსტრუქციის სანახავად.</p>
+    </div>
+    <div class="filters" id="guideFilters" role="group" aria-label="გზამკვლევის ფილტრი"></div>
+    <div id="guideSections" aria-live="polite"></div>
+    <p class="empty" id="guideEmpty" hidden>ამ ფილტრით გზამკვლევი ჯერ არ არის.</p>
+    <div id="postArea" hidden aria-hidden="true"></div>
   </div>
 </section>
 
@@ -71,6 +84,9 @@
   <div class="wrap footer__bottom"><span>© 2026 Bashara Mperformance. ყველა უფლება დაცულია.</span><span>მცხეთა, საქართველო</span></div>
 </footer>
 
+<script src="config.js"></script>
+<script src="js/data-adapter.js"></script>
+<script src="js/guide-content.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

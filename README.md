@@ -2,7 +2,20 @@
 
 საიტი სტატიკურია: გახსენით `index.html` ბრაუზერში ან ატვირთეთ საქაღალდე ნებისმიერ ჰოსტინგზე. სერვერი და ბაზა არ სჭირდება.
 
-**ადმინი (ლოკალური დემო):** `/admin/` — პაროლის გარეშე (`REQUIRE_AUTH: false`). რედაქტირებადი კონტენტი: `data/content.json`. Backend-ის დასაკავშირებლად იხილე `BACKEND.md` და გადართე `ADAPTER` / `REQUIRE_AUTH` `config.js`-ში.
+**ადმინი (ლოკალური დემო):** `/admin/` — პაროლის გარეშე (`REQUIRE_AUTH: false`). რედაქტირებადი კონტენტი: `data/content.json` + `localStorage` (`bashara_content_v1`) + IndexedDB მედია. Backend-ის დასაკავშირებლად იხილე `BACKEND.md` და გადართე `ADAPTER` / `REQUIRE_AUTH` `config.js`-ში.
+
+### ადმინ ტაბები
+| ტაბი | რას მართავს |
+|---|---|
+| ფასები / სერვისები | Stage 1, xHP და სხვა ფასიანი რიგები |
+| სერვისების ბარათები | 4 ბარათი (ნომერი, სათაური, აღწერა, ბულეტები) |
+| კატეგორიები | სექციები და ქვეკატეგორიები (ხე, ავტო-ნომერი 01 / 04.1, პრესეტები) |
+| პრესეტები | სექციების/ქვეკატეგორიების/ძრავების/შასის მზა სიები (`presets` in content.json) |
+| მანუალები / გზამკვლევი | გზამკვლევები (ძრავა/თაობა/ნაბიჯები/გაფრთხილებები) |
+| ინფორმაცია / სიახლეები | პოსტები (rich text) |
+| შესრულებული სამუშაოები | პროექტები / მანქანები |
+
+დემო რედაქტირება რჩება ბრაუზერში; seed ფაილია `data/content.json`.
 
 საიტი რამდენიმე გვერდიანია:
 
@@ -11,10 +24,8 @@
 | მთავარი | `index.html` |
 | სერვისები და სტეიჯები | `services.html` |
 | შედეგები | `results.html` |
-| გზამკვლევი | `guide.html` |
+| გზამკვლევი | `guide.html` (`?gen=F&engine=N55`, `?guide=<id>`) |
 | ჯავშანი და კონტაქტი | `contact.html` |
-
-
 
 ## ფაილები
 
@@ -23,13 +34,25 @@
 | `index.html` | მთავარი გვერდი |
 | `styles.css` | დიზაინი (ფერები, შრიფტები, მობილური ვერსია) |
 | `main.js` | მენიუ, ჯავშნის ფორმა → WhatsApp |
-| `data/content.json` | სერვისები/ფასები და შესრულებული სამუშაოები |
+| `data/content.json` | services, projects, media, categories, guides, posts, presets |
+
+### `presets` (content.json)
+- `sections[]` — `{id, title, subcategories[], subtitle_chips[]}`
+- `engines[]`, `engines_by_gen` (E/F/G), `chassis_by_gen` (E/F/G)
+- ადმინში კატეგორიების/მანუალების სტრუქტურული ველები ივსება მხოლოდ ამ სიებიდან (ტექსტის ხელით აკრეფის გარეშე).
 | `config.js` | `ADAPTER` გადართვა (`local` / `remote`) |
 | `js/data-adapter.js` | ერთი API ადმინისა და საჯარო საიტისთვის |
-| `js/public-content.js` | საჯარო გვერდების კონტენტის ჩატვირთვა |
+| `js/public-content.js` | სერვისები / შედეგები |
+| `js/guide-content.js` | გზამკვლევის ფილტრები და დეტალი |
 | `admin/` | ადმინ პანელი (noindex) |
 | `models.js` | ჯავშნის ფორმის BMW მოდელების ჩამონათვალი |
 | `assets/` | ლოგო, შრიფტები, ფოტოები |
+
+---
+
+## English (short)
+
+Static multi-page Georgian site for Bashara Mperformance. Content is driven by `data/content.json` through `js/data-adapter.js` (`ADAPTER: local|remote`). Local admin at `/admin/` needs no password; edits live in `localStorage` + IndexedDB. Guide page lists coolant-bleeding manuals with generation/engine/category filters and shareable query URLs. See `BACKEND.md` for the remote schema (`categories`, `guides`, `posts` included).
 
 ## როგორ დავამატოთ ახალი მანქანა „შედეგებში"
 

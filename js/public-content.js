@@ -73,10 +73,12 @@
     document.querySelectorAll('[data-services-grid]').forEach(function (grid) {
       var asLinks = grid.getAttribute('data-as-links') === '1';
       grid.innerHTML = cards.map(function (s, i) {
-        var num = String(i + 1).padStart(2, '0');
+        var num = (s.number != null && String(s.number).trim() !== '')
+          ? String(s.number).trim()
+          : String(i + 1).padStart(2, '0');
         var bullets = s.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('');
         var inner =
-          '<span class="svc__num">' + num + '</span>' +
+          '<span class="svc__num">' + esc(num) + '</span>' +
           '<h3>' + esc(s.title) + '</h3>' +
           '<p class="svc__sub">' + esc(s.description || '') + '</p>' +
           '<ul>' + bullets + '</ul>';

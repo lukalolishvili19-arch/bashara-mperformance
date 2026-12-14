@@ -87,6 +87,7 @@
 
     pickBtn.addEventListener('click', function (e) {
       e.preventDefault();
+      e.stopPropagation();
       if (pick.classList.contains('is-open')) closePick();
       else openPick();
     });
@@ -103,12 +104,21 @@
         renderModelList(pickSearch.value);
       });
       pickSearch.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closePick();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePick();
+          pickBtn.focus();
+        }
       });
     }
 
     document.addEventListener('click', function (e) {
+      if (!pick.classList.contains('is-open')) return;
       if (!e.target.closest('#modelPick')) closePick();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && pick.classList.contains('is-open')) closePick();
     });
   }
 

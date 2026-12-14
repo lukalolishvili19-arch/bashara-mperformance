@@ -26,6 +26,7 @@ Local mode (`ADAPTER: 'local'`) reads `data/content.json`, stores admin edits in
 | `is_visible` | boolean | Public site shows only `true` |
 | `bullets` | string[] (optional) | Feature list for service cards |
 | `anchor` | string (optional) | HTML id / deep link |
+| `number` | string (optional) | Display number on cards (e.g. `01`); empty = auto |
 
 ### `projects` (completed cars / შესრულებული სამუშაოები)
 
@@ -59,6 +60,60 @@ Optional display fields already used on the site: `chassis`, `series`, `engine`,
 | `kind` | `image` \| `video` \| `file` | |
 | `created_at` | ISO string | |
 
+### `categories`
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | Primary key (default ids match service cards: `engine-tuning`, …) |
+| `number` | string | Optional display number |
+| `title` | string | |
+| `subtitle` | string | |
+| `parent_id` | string \| null | Sub-category parent (e.g. `cooling-system` → `bmw-service`) |
+| `sort_order` | number | |
+| `is_visible` | boolean | |
+
+### `guides`
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | |
+| `title` | string | |
+| `engine_codes` | string[] | e.g. N55, B58 |
+| `generations` | string[] | `E` \| `F` \| `G` |
+| `chassis` | string[] | |
+| `category` | string | Human label |
+| `category_id` | string | FK → categories |
+| `section_id` | string | Top section id (often parent category) |
+| `summary` | string | |
+| `tools` | string[] | |
+| `steps` | string[] \| `{text, media[]}[]` | Both shapes supported |
+| `warnings` | string[] | |
+| `checks` | string[] | |
+| `media` | `{url, kind, caption?}[]` | |
+| `sources` | `{title, url}[]` | |
+| `body` | string (HTML) | Optional rich text; sanitize on save/render |
+| `is_published` | boolean | |
+| `sort_order` | number | |
+
+### `posts` (ინფორმაცია / სიახლეები)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | |
+| `title` | string | |
+| `category_id` | string \| null | |
+| `body` | string (HTML) | Sanitized rich text |
+| `excerpt` | string | |
+| `cover_image` | string \| null | |
+| `gallery` | string[] | |
+| `video` | string \| null | |
+| `tags` | string[] | |
+| `generations` | string[] | |
+| `engine_codes` | string[] | |
+| `is_published` | boolean | |
+| `sort_order` | number | |
+| `created_at` / `updated_at` | ISO string | |
+
 ---
 
 ## What the backend must provide
@@ -72,34 +127,43 @@ Optional display fields already used on the site: `chassis`, `series`, `engine`,
 - `services`
 - `projects`
 - `media` (metadata); file bytes in object storage
+- `categories`
+- `guides`
+- `posts`
 
 ### File storage
 - Image upload (prefer WebP; client already resizes to ~1920px).
 - Video upload with a size limit (see `MAX_VIDEO_BYTES` in `config.js`).
 - Public read URLs for published media.
-- Delete removes storage object + DB row.
+- Delete removes storage object + DB row and clears refs in projects, guides (incl. step media / body), and posts.
 
 ### Access rules (read-public / write-admin)
 
 **Public (anonymous)**
 - `SELECT` services where `is_visible = true`
 - `SELECT` projects where `is_published = true`
+- `SELECT` categories where `is_visible = true`
+- `SELECT` guides / posts where `is_published = true`
 - Read media URLs that are referenced by published content
 
 **Admin (authenticated)**
-- Full CRUD on `services`, `projects`, `media`
+- Full CRUD on `services`, `projects`, `media`, `categories`, `guides`, `posts`
 - Upload / delete files
+- Deleting a category must reassign or unassign child items (`moveTo` option), not cascade-delete content
 
 ### Adapter methods to implement
 
 ```
 getServices, saveService, deleteService
 getProjects, saveProject, deleteProject
-uploadMedia, deleteMedia
+uploadMedia, deleteMedia, getMediaLibrary, resolveUrl
+getCategories, saveCategory, deleteCategory
+getGuides, saveGuide, deleteGuide
+getPosts, savePost, deletePost
 login, logout, getSession
 ```
 
-Optional helpers used by the admin UI in local mode: `exportJson`, `importJson`, `resetLocal`, `getMediaLibrary`, `resolveUrl`.
+Optional helpers used by the admin UI in local mode: `exportJson`, `importJson`, `resetLocal`.
 
 ---
 

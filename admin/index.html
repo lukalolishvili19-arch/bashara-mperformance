@@ -27,8 +27,12 @@
     <aside class="side">
       <div class="side__brand">ადმინი<small id="modeBadge">local</small></div>
       <button type="button" class="navbtn is-active" data-tab="prices">ფასები / სერვისები</button>
+      <button type="button" class="navbtn" data-tab="servicecards">სერვისების ბარათები</button>
+      <button type="button" class="navbtn" data-tab="categories">კატეგორიები</button>
+      <button type="button" class="navbtn" data-tab="presets">პრესეტები</button>
+      <button type="button" class="navbtn" data-tab="guides">მანუალები / გზამკვლევი</button>
+      <button type="button" class="navbtn" data-tab="posts">ინფორმაცია / სიახლეები</button>
       <button type="button" class="navbtn" data-tab="cars">შესრულებული სამუშაოები</button>
-      <button type="button" class="navbtn" data-tab="media">მედია ბიბლიოთეკა</button>
       <div class="side__foot">
         <a class="btn btn--line btn--sm" href="../index.html" target="_blank" rel="noopener">საიტის ნახვა</a>
         <button type="button" class="btn btn--danger btn--sm hidden" id="logoutBtn">გასვლა</button>
@@ -61,6 +65,75 @@
         </div>
       </section>
 
+      <section id="tab-servicecards" class="hidden">
+        <div class="topbar">
+          <h2>სერვისების ბარათები</h2>
+          <div class="tools">
+            <button type="button" class="btn btn--blue" id="addServiceCardBtn">ბარათის დამატება</button>
+          </div>
+        </div>
+        <p class="muted panel-hint">ბულეტებით სერვისები (მთავარ გვერდზე 4 ბარათი). ფასიანი Stage 1 / xHP ირჩევა ტაბიდან „ფასები / სერვისები“.</p>
+        <div class="cards" id="serviceCardsGrid"></div>
+      </section>
+
+      <section id="tab-categories" class="hidden">
+        <div class="topbar">
+          <h2>კატეგორიები</h2>
+          <div class="tools">
+            <button type="button" class="btn btn--blue" id="addCategoryBtn">დამატება</button>
+          </div>
+        </div>
+        <p class="muted panel-hint">ქვეკატეგორიები ყოველთვის მშობლის ქვეშაა. ნომერი ავტომატურია (01, 04.1…). სათაური და ქვესათაური — პრესეტებიდან.</p>
+        <div class="panel table-wrap">
+          <table class="cat-table">
+            <thead>
+              <tr>
+                <th>რიგი</th>
+                <th>ნომერი</th>
+                <th>სათაური</th>
+                <th>ქვესათაური</th>
+                <th>მშობელი</th>
+                <th>ხილვადი</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="categoriesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-presets" class="hidden">
+        <div class="topbar">
+          <h2>პრესეტები</h2>
+          <div class="tools">
+            <button type="button" class="btn btn--blue" id="savePresetsBtn">შენახვა</button>
+          </div>
+        </div>
+        <p class="muted panel-hint">სექციების სათაურები, ქვეკატეგორიები და ქვესათაურის ჩიპები. კატეგორიების რედაქტირებისას მხოლოდ ეს სიები ჩანს.</p>
+        <div id="presetsEditor"></div>
+      </section>
+
+      <section id="tab-guides" class="hidden">
+        <div class="topbar">
+          <h2>მანუალები / გზამკვლევი</h2>
+          <div class="tools">
+            <button type="button" class="btn btn--blue" id="addGuideBtn">ახალი მანუალი</button>
+          </div>
+        </div>
+        <div class="panel filter-bar" id="guidesFilters"></div>
+        <div class="cards" id="guidesGrid"></div>
+      </section>
+
+      <section id="tab-posts" class="hidden">
+        <div class="topbar">
+          <h2>ინფორმაცია / სიახლეები</h2>
+          <div class="tools">
+            <button type="button" class="btn btn--blue" id="addPostBtn">ახალი პოსტი</button>
+          </div>
+        </div>
+        <div class="cards" id="postsGrid"></div>
+      </section>
+
       <section id="tab-cars" class="hidden">
         <div class="topbar">
           <h2>შესრულებული სამუშაოები</h2>
@@ -69,20 +142,6 @@
           </div>
         </div>
         <div class="cards" id="projectsGrid"></div>
-      </section>
-
-      <section id="tab-media" class="hidden">
-        <div class="topbar">
-          <h2>მედია ბიბლიოთეკა</h2>
-        </div>
-        <div class="panel">
-          <div class="drop" id="dropzone">
-            <p><b>გადმოიტანე ფაილები აქ</b> ან დააჭირე ასარჩევად</p>
-            <p class="muted" style="margin-top:6px;font-size:13px">სურათები → WebP (~1920px). ვიდეო მაქს. ზომა config-დან.</p>
-            <input type="file" id="mediaInput" accept="image/*,video/*" multiple>
-          </div>
-          <div class="media-grid" id="mediaGrid"></div>
-        </div>
       </section>
 
     </main>

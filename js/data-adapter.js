@@ -153,29 +153,60 @@
     localStorage.setItem(LS_CONTENT, JSON.stringify(data));
   }
 
+  function emptyContent() {
+    return { services: [], projects: [], media: [], categories: [], guides: [], posts: [], presets: null };
+  }
+
+  function mergeContent(seed, over) {
+    var out = clone(seed || emptyContent());
+    if (!over) return out;
+    Object.keys(over).forEach(function (key) {
+      if (over[key] != null) out[key] = over[key];
+    });
+    // Older localStorage overrides may lack new keys — fill from seed
+    ['categories', 'guides', 'posts'].forEach(function (key) {
+      if (!Array.isArray(out[key]) || (out[key].length === 0 && seed && Array.isArray(seed[key]) && seed[key].length)) {
+        if (over[key] == null && seed && seed[key]) out[key] = clone(seed[key]);
+      }
+      if (!Array.isArray(out[key])) out[key] = [];
+    });
+    if (over.presets == null && seed && seed.presets) out.presets = clone(seed.presets);
+    if (!out.presets) out.presets = (seed && seed.presets) ? clone(seed.presets) : { sections: [], engines: [], engines_by_gen: {}, chassis_by_gen: {} };
+    if (!Array.isArray(out.services)) out.services = [];
+    if (!Array.isArray(out.projects)) out.projects = [];
+    if (!Array.isArray(out.media)) out.media = [];
+    return out;
+  }
+
   function loadContent() {
     return fetchSeed().then(function (seed) {
-      var over = readOverrides();
-      if (!over) return seed;
-      return {
-        services: over.services != null ? over.services : seed.services,
-        projects: over.projects != null ? over.projects : seed.projects,
-        media: over.media != null ? over.media : (seed.media || [])
-      };
+      return mergeContent(seed, readOverrides());
     }).catch(function () {
       var over = readOverrides();
-      if (over) return over;
-      return { services: [], projects: [], media: [] };
+      if (over) return mergeContent(emptyContent(), over);
+      return emptyContent();
     });
   }
 
   function persistContent(data) {
-    writeOverrides({
-      services: data.services || [],
-      projects: data.projects || [],
-      media: data.media || []
-    });
+    // Preserve every top-level key (services, projects, media, categories, guides, posts, …)
+    writeOverrides(clone(data));
     return data;
+  }
+
+  function upsertById(list, item, defaults) {
+    var arr = list || [];
+    var row = clone(item);
+    if (!row.id) row.id = uid('id');
+    var idx = arr.findIndex(function (x) { return x.id === row.id; });
+    if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], row);
+    else {
+      if (defaults) Object.keys(defaults).forEach(function (k) {
+        if (row[k] == null) row[k] = defaults[k];
+      });
+      arr.push(row);
+    }
+    return { list: arr, item: row };
   }
 
   function resolveMediaUrl(ref) {
@@ -319,15 +350,194 @@
             if (ref === 'idb:' + mediaId || ref === mediaId) return null;
             return ref;
           };
+          var stripArr = function (arr) {
+            return (arr || []).filter(function (g) {
+              return g !== 'idb:' + mediaId && g !== mediaId;
+            });
+          };
           (c.projects || []).forEach(function (p) {
             p.cover_image = strip(p.cover_image);
             p.video = strip(p.video);
-            p.gallery = (p.gallery || []).filter(function (g) {
-              return g !== 'idb:' + mediaId && g !== mediaId;
+            p.gallery = stripArr(p.gallery);
+          });
+          var stripBody = function (html) {
+            if (!html || typeof html !== 'string') return html;
+            var re = new RegExp('(idb:)?' + mediaId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+            return html.replace(re, '');
+          };
+          (c.guides || []).forEach(function (g) {
+            g.media = stripArr(g.media);
+            if (g.body) g.body = stripBody(g.body);
+            (g.steps || []).forEach(function (st) {
+              if (st && st.media) st.media = stripArr(st.media);
             });
+          });
+          (c.posts || []).forEach(function (p) {
+            p.cover_image = strip(p.cover_image);
+            p.video = strip(p.video);
+            p.gallery = stripArr(p.gallery);
+            if (p.body) p.body = stripBody(p.body);
           });
           persistContent(c);
         });
+      });
+    },
+
+    getCategories: function (opts) {
+      opts = opts || {};
+      return loadContent().then(function (c) {
+        var list = sortByOrder(c.categories || []);
+        if (opts.visibleOnly) {
+          list = list.filter(function (x) { return x.is_visible !== false; });
+        }
+        return list;
+      });
+    },
+
+    saveCategory: function (category) {
+      return loadContent().then(function (c) {
+        var res = upsertById(c.categories, category, {
+          sort_order: (c.categories || []).length + 1,
+          is_visible: true,
+          parent_id: null
+        });
+        c.categories = res.list;
+        persistContent(c);
+        return clone(res.item);
+      });
+    },
+
+    deleteCategory: function (id, opts) {
+      opts = opts || {};
+      return loadContent().then(function (c) {
+        var moveTo = opts.moveTo || null;
+        var reassign = function (items) {
+          (items || []).forEach(function (item) {
+            if (item.category_id === id) item.category_id = moveTo;
+          });
+        };
+        reassign(c.guides);
+        reassign(c.posts);
+        (c.categories || []).forEach(function (cat) {
+          if (cat.parent_id === id) cat.parent_id = moveTo;
+        });
+        c.categories = (c.categories || []).filter(function (x) { return x.id !== id; });
+        persistContent(c);
+      });
+    },
+
+    getGuides: function (opts) {
+      opts = opts || {};
+      return loadContent().then(function (c) {
+        var list = sortByOrder(c.guides || []);
+        if (opts.publishedOnly) {
+          list = list.filter(function (g) { return g.is_published; });
+        }
+        if (opts.categoryId) {
+          list = list.filter(function (g) { return g.category_id === opts.categoryId; });
+        }
+        if (opts.generation) {
+          var gen = String(opts.generation).toUpperCase();
+          list = list.filter(function (g) {
+            return (g.generations || []).some(function (x) {
+              return String(x).toUpperCase() === gen;
+            });
+          });
+        }
+        if (opts.engine) {
+          var eng = String(opts.engine).toUpperCase();
+          list = list.filter(function (g) {
+            return (g.engine_codes || []).some(function (x) {
+              return String(x).toUpperCase() === eng;
+            });
+          });
+        }
+        return list;
+      });
+    },
+
+    saveGuide: function (guide) {
+      return loadContent().then(function (c) {
+        var g = clone(guide);
+        if (!Array.isArray(g.engine_codes)) g.engine_codes = [];
+        if (!Array.isArray(g.generations)) g.generations = [];
+        if (!Array.isArray(g.chassis)) g.chassis = [];
+        if (!Array.isArray(g.tools)) g.tools = [];
+        if (!Array.isArray(g.steps)) g.steps = [];
+        if (!Array.isArray(g.warnings)) g.warnings = [];
+        if (!Array.isArray(g.checks)) g.checks = [];
+        if (!Array.isArray(g.media)) g.media = [];
+        if (!Array.isArray(g.sources)) g.sources = [];
+        if (!g.updated_at) g.updated_at = new Date().toISOString();
+        var res = upsertById(c.guides, g, {
+          sort_order: (c.guides || []).length + 1,
+          is_published: false
+        });
+        c.guides = res.list;
+        persistContent(c);
+        return clone(res.item);
+      });
+    },
+
+    deleteGuide: function (id) {
+      return loadContent().then(function (c) {
+        c.guides = (c.guides || []).filter(function (x) { return x.id !== id; });
+        persistContent(c);
+      });
+    },
+
+    getPosts: function (opts) {
+      opts = opts || {};
+      return loadContent().then(function (c) {
+        var list = sortByOrder(c.posts || []);
+        if (opts.publishedOnly) {
+          list = list.filter(function (p) { return p.is_published; });
+        }
+        if (opts.categoryId) {
+          list = list.filter(function (p) { return p.category_id === opts.categoryId; });
+        }
+        return list;
+      });
+    },
+
+    savePost: function (post) {
+      return loadContent().then(function (c) {
+        var p = clone(post);
+        if (!Array.isArray(p.tags)) p.tags = [];
+        if (!Array.isArray(p.generations)) p.generations = [];
+        if (!Array.isArray(p.engine_codes)) p.engine_codes = [];
+        if (!Array.isArray(p.gallery)) p.gallery = [];
+        if (!p.created_at) p.created_at = new Date().toISOString();
+        p.updated_at = new Date().toISOString();
+        var res = upsertById(c.posts, p, {
+          sort_order: (c.posts || []).length + 1,
+          is_published: false
+        });
+        c.posts = res.list;
+        persistContent(c);
+        return clone(res.item);
+      });
+    },
+
+    deletePost: function (id) {
+      return loadContent().then(function (c) {
+        c.posts = (c.posts || []).filter(function (x) { return x.id !== id; });
+        persistContent(c);
+      });
+    },
+
+    getPresets: function () {
+      return loadContent().then(function (c) {
+        return clone(c.presets || { sections: [], engines: [], engines_by_gen: {}, chassis_by_gen: {} });
+      });
+    },
+
+    savePresets: function (presets) {
+      return loadContent().then(function (c) {
+        c.presets = clone(presets || {});
+        if (!Array.isArray(c.presets.sections)) c.presets.sections = [];
+        persistContent(c);
+        return clone(c.presets);
       });
     },
 
@@ -375,6 +585,10 @@
         return Promise.reject(new Error('არასწორი JSON: საჭიროა services და projects მასივები'));
       }
       if (!Array.isArray(data.media)) data.media = [];
+      if (!Array.isArray(data.categories)) data.categories = [];
+      if (!Array.isArray(data.guides)) data.guides = [];
+      if (!Array.isArray(data.posts)) data.posts = [];
+      if (data.presets == null) data.presets = { sections: [], engines: [], engines_by_gen: {}, chassis_by_gen: {} };
       persistContent(data);
       return Promise.resolve(data);
     },
@@ -432,6 +646,50 @@
       // TODO: GET /api/media (admin)
       return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
     },
+    getCategories: function () {
+      // TODO: GET /api/categories
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    saveCategory: function (/* category */) {
+      // TODO: POST/PUT /api/categories
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deleteCategory: function (/* id, opts */) {
+      // TODO: DELETE /api/categories/:id
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getGuides: function (/* opts */) {
+      // TODO: GET /api/guides?category=&generation=&engine=&published=1
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    saveGuide: function (/* guide */) {
+      // TODO: POST/PUT /api/guides
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deleteGuide: function (/* id */) {
+      // TODO: DELETE /api/guides/:id
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getPosts: function (/* opts */) {
+      // TODO: GET /api/posts?category=&published=1
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    savePost: function (/* post */) {
+      // TODO: POST/PUT /api/posts
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    deletePost: function (/* id */) {
+      // TODO: DELETE /api/posts/:id
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    getPresets: function () {
+      // TODO: GET /api/presets
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
+    savePresets: function (/* presets */) {
+      // TODO: PUT /api/presets
+      return Promise.reject(new Error('Remote adapter არ არის დაკავშირებული — იხილე BACKEND.md'));
+    },
     resolveUrl: function (ref) {
       return Promise.resolve(ref || null);
     },
@@ -473,6 +731,17 @@
     uploadMedia: function () { return active.uploadMedia.apply(active, arguments); },
     deleteMedia: function () { return active.deleteMedia.apply(active, arguments); },
     getMediaLibrary: function () { return active.getMediaLibrary.apply(active, arguments); },
+    getCategories: function () { return active.getCategories.apply(active, arguments); },
+    saveCategory: function () { return active.saveCategory.apply(active, arguments); },
+    deleteCategory: function () { return active.deleteCategory.apply(active, arguments); },
+    getGuides: function () { return active.getGuides.apply(active, arguments); },
+    saveGuide: function () { return active.saveGuide.apply(active, arguments); },
+    deleteGuide: function () { return active.deleteGuide.apply(active, arguments); },
+    getPosts: function () { return active.getPosts.apply(active, arguments); },
+    savePost: function () { return active.savePost.apply(active, arguments); },
+    deletePost: function () { return active.deletePost.apply(active, arguments); },
+    getPresets: function () { return active.getPresets.apply(active, arguments); },
+    savePresets: function () { return active.savePresets.apply(active, arguments); },
     resolveUrl: function () { return active.resolveUrl.apply(active, arguments); },
     login: function () { return active.login.apply(active, arguments); },
     logout: function () { return active.logout.apply(active, arguments); },
