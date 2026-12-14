@@ -206,6 +206,10 @@ td input[type="number"],td input[type="text"],.adm-input{width:100%;max-width:12
 .cat-card__titles{flex:1;min-width:0}
 .cat-card__titles h3{font-size:18px;font-weight:800;margin:0 0 4px}
 .cat-card__titles p{font-size:13px;line-height:1.45;margin:0}
+.cat-card__bullets{margin:0 0 12px 52px;padding:0;list-style:none;display:grid;gap:4px}
+.cat-card__bullets li{position:relative;padding-left:14px;font-size:13px;color:var(--soft)}
+.cat-card__bullets li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:2px;background:var(--blue)}
+.cat-card__bullets-empty{margin:0 0 12px 52px;font-size:12px}
 .cat-card__right{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .cat-vis-label{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 .cat-badge{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 8px;border-radius:12px;background:rgba(63,180,255,.12);border:1px solid rgba(63,180,255,.35);color:var(--blue);font-weight:800;font-size:16px}

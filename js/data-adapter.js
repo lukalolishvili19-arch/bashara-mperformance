@@ -506,12 +506,10 @@
             parent_id: null
           });
           c.categories = res.list;
-          // Keep homepage service cards in sync with top-level categories (same id + bullets).
+          // Keep homepage service cards in sync with top-level categories (same id).
           if (!res.item.parent_id && Array.isArray(c.services)) {
-            var si = c.services.findIndex(function (s) {
-              return s.id === res.item.id && Array.isArray(s.bullets) && s.bullets.length;
-            });
-            if (si >= 0) {
+            var si = c.services.findIndex(function (s) { return s.id === res.item.id; });
+            if (si >= 0 && Array.isArray(c.services[si].bullets)) {
               c.services[si] = Object.assign({}, c.services[si], {
                 title: res.item.title,
                 description: res.item.subtitle || '',

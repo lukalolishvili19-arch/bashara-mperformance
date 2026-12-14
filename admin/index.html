@@ -27,8 +27,7 @@
     <aside class="side">
       <div class="side__brand">ადმინი<small id="modeBadge">local</small></div>
       <button type="button" class="navbtn is-active" data-tab="prices">ფასები / სერვისები</button>
-      <button type="button" class="navbtn" data-tab="servicecards">სერვისების ბარათები</button>
-      <button type="button" class="navbtn" data-tab="categories">კატეგორიები</button>
+      <button type="button" class="navbtn" data-tab="categories">სერვისის სექციები</button>
       <button type="button" class="navbtn" data-tab="presets">პრესეტები</button>
       <button type="button" class="navbtn" data-tab="guides">მანუალები / გზამკვლევი</button>
       <button type="button" class="navbtn" data-tab="posts">ინფორმაცია / სიახლეები</button>
@@ -65,22 +64,11 @@
         </div>
       </section>
 
-      <section id="tab-servicecards" class="hidden">
-        <div class="topbar">
-          <h2>სერვისების ბარათები</h2>
-          <div class="tools">
-            <button type="button" class="btn btn--blue" id="addServiceCardBtn">ბარათის დამატება</button>
-          </div>
-        </div>
-        <p class="muted panel-hint">ბულეტებით სერვისები (მთავარ გვერდზე 4 ბარათი). ფასიანი Stage 1 / xHP ირჩევა ტაბიდან „ფასები / სერვისები“.</p>
-        <div class="cards" id="serviceCardsGrid"></div>
-      </section>
-
       <section id="tab-categories" class="hidden">
         <div class="topbar">
-          <h2>კატეგორიები</h2>
+          <h2>სერვისის სექციები</h2>
         </div>
-        <p class="muted panel-hint">აქ მართავ საიტის სერვისის სექციებს და მათში შემავალ ქვეკატეგორიებს. მთავარი სექციების სახელი/მოკლე აღწერა ჩანს მთავარი გვერდის ბარათებზეც; ქვეკატეგორიები — გზამკვლევში. გადაათრიე ⋮⋮ რიგის შესაცვლელად.</p>
+        <p class="muted panel-hint">აქ ერთად მართავ მთავარი გვერდის სერვისის ბარათებს (სახელი, მოკლე აღწერა, ბულეტები) და გზამკვლევის სექციებს/ქვეკატეგორიებს. გადაათრიე ⋮⋮ რიგის შესაცვლელად.</p>
         <div id="categoriesTree" class="cat-tree"></div>
         <button type="button" class="btn btn--line cat-add-section" id="addSectionBtn">+ ახალი სექციის დამატება</button>
         <div id="catDrawer" class="cat-drawer" hidden aria-hidden="true">
@@ -144,7 +132,7 @@
   <div class="toasts" id="toasts"></div>
 
   <script src="../config.js"></script>
-  <script src="../js/data-adapter.js?v=20261215c"></script>
-  <script src="admin.js?v=20261215c"></script>
+  <script src="../js/data-adapter.js?v=20261215d"></script>
+  <script src="admin.js?v=20261215d"></script>
 </body>
 </html>
