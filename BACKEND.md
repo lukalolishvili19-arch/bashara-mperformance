@@ -7,7 +7,7 @@ To connect a real backend later:
 2. Set `ADAPTER: 'remote'` in **`config.js`** (only file you need to switch).
 3. Do **not** put API secrets or service-role keys in frontend code.
 
-Local mode (`ADAPTER: 'local'`) reads `data/content.json`, stores admin edits in `localStorage`, and stores uploaded blobs in IndexedDB. Demo password in `config.js` is **not secure**.
+Local mode (`ADAPTER: 'local'`) reads `data/content.json`, stores admin edits in `localStorage`, and stores uploaded blobs in IndexedDB. Admin opens **without a password** while `REQUIRE_AUTH: false` in `config.js`.
 
 ---
 
@@ -108,5 +108,5 @@ Optional helpers used by the admin UI in local mode: `exportJson`, `importJson`,
 1. Fill in `remoteAdapter` TODOs in `js/data-adapter.js`.
 2. Point env/base URL from `config.js` if needed (add `API_BASE` there — do not hardcode secrets).
 3. Set `ADAPTER: 'remote'`.
-4. Remove or ignore `DEMO_PASSWORD` for production.
+4. Set `REQUIRE_AUTH: true` once remote login works.
 5. Smoke-test: public prices + projects load; admin login/write; media upload.

@@ -337,16 +337,13 @@
 
     resolveUrl: resolveMediaUrl,
 
-    login: function (password) {
-      var expected = CFG.DEMO_PASSWORD || 'bashara-demo';
-      if (password !== expected) {
-        return Promise.reject(new Error('არასწორი პაროლი (დემო რეჟიმი)'));
-      }
+    login: function (/* password */) {
+      /* Local mode: no password. Remote auth is gated by config.REQUIRE_AUTH. */
       var session = {
         ok: true,
         mode: 'local',
         at: new Date().toISOString(),
-        note: 'DEMO — არ არის უსაფრთხო ავტორიზაცია'
+        note: 'Local admin — პაროლის გარეშე'
       };
       localStorage.setItem(LS_SESSION, JSON.stringify(session));
       return Promise.resolve(session);

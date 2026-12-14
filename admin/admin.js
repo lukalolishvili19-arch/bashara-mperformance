@@ -40,22 +40,30 @@
   }
 
   /* ---------- auth ---------- */
+  var needAuth = !!CFG.REQUIRE_AUTH;
+
   function showApp() {
     loginView.classList.add('hidden');
     appView.classList.remove('hidden');
-    document.getElementById('modeBadge').textContent = D.mode + (D.mode === 'local' ? ' · დემო' : '');
+    document.getElementById('logoutBtn').classList.toggle('hidden', !needAuth);
+    document.getElementById('modeBadge').textContent = D.mode + (D.mode === 'local' ? ' · პაროლის გარეშე' : '');
     refreshAll();
   }
 
   function showLogin() {
     appView.classList.add('hidden');
     loginView.classList.remove('hidden');
+    document.getElementById('logoutBtn').classList.add('hidden');
   }
 
-  D.getSession().then(function (s) {
-    if (s && s.ok) showApp();
-    else showLogin();
-  });
+  if (!needAuth) {
+    D.login('').then(showApp).catch(showApp);
+  } else {
+    D.getSession().then(function (s) {
+      if (s && s.ok) showApp();
+      else showLogin();
+    });
+  }
 
   document.getElementById('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();

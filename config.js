@@ -7,8 +7,8 @@ window.BASHARA_CONFIG = {
      'remote' = stub in js/data-adapter.js — implement against your backend */
   ADAPTER: 'local',
 
-  /* DEMO ONLY — not secure. Used solely when ADAPTER === 'local'. */
-  DEMO_PASSWORD: 'bashara-demo',
+  /* Local admin has no password gate. Set true only after remote auth is wired. */
+  REQUIRE_AUTH: false,
 
   /* Max video upload size (bytes) for admin media uploads */
   MAX_VIDEO_BYTES: 50 * 1024 * 1024,

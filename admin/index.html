@@ -9,13 +9,13 @@
 <link rel="stylesheet" href="admin.css">
 </head>
 <body>
-  <div id="loginView" class="login">
+  <div id="loginView" class="login hidden">
     <form class="login__card" id="loginForm">
       <span class="muted">Bashara Mperformance</span>
       <h1>ადმინ პანელი</h1>
-      <p class="login__warn">დემო რეჟიმი — პაროლი <code>config.js</code>-დანაა და <b>არ არის უსაფრთხო</b>. რეალური backend-ის შემდეგ შეცვალე <code>ADAPTER</code>.</p>
+      <p class="login__warn">ავტორიზაცია საჭიროა მხოლოდ remote backend-ის შემდეგ (<code>REQUIRE_AUTH</code> / <code>ADAPTER</code> — <code>config.js</code>).</p>
       <label>პაროლი
-        <input type="password" id="loginPass" autocomplete="current-password" required>
+        <input type="password" id="loginPass" autocomplete="current-password">
       </label>
       <p class="login__err hidden" id="loginErr"></p>
       <button class="btn btn--blue" type="submit" style="width:100%">შესვლა</button>
@@ -23,7 +23,7 @@
     </form>
   </div>
 
-  <div id="appView" class="shell hidden">
+  <div id="appView" class="shell">
     <aside class="side">
       <div class="side__brand">ადმინი<small id="modeBadge">local</small></div>
       <button type="button" class="navbtn is-active" data-tab="prices">ფასები / სერვისები</button>
@@ -32,7 +32,7 @@
       <button type="button" class="navbtn" data-tab="data">ექსპორტი / იმპორტი</button>
       <div class="side__foot">
         <a class="btn btn--line btn--sm" href="../index.html" target="_blank" rel="noopener">საიტის ნახვა</a>
-        <button type="button" class="btn btn--danger btn--sm" id="logoutBtn">გასვლა</button>
+        <button type="button" class="btn btn--danger btn--sm hidden" id="logoutBtn">გასვლა</button>
       </div>
     </aside>
 
