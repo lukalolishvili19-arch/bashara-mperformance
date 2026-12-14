@@ -129,6 +129,8 @@ td input[type="number"],td input[type="text"],.adm-input{width:100%;max-width:12
 .form-grid input,.form-grid select,.form-grid textarea{width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:#0a0d18}
 .form-grid textarea{min-height:90px;resize:vertical}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-row--3{grid-template-columns:1fr 1fr 1fr}
+@media (max-width:560px){.form-row--3{grid-template-columns:1fr}}
 .chk{display:flex!important;align-items:center;gap:8px;font-weight:700}
 .chk input{width:auto}
 .work-list{display:grid;gap:6px}

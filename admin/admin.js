@@ -876,6 +876,15 @@
                   '<label>ტიუნინგის შემდეგ (ცხ.ძ.)<input type="number" name="hpTuned" min="0" step="1" value="' + (p.hpTuned != null ? p.hpTuned : '') + '" placeholder="მაგ. 520"></label>' +
                 '</div>' +
               '</div>' +
+              '<div class="proj-hp">' +
+                '<span class="proj-imgs__lab">დროები (წმ)</span>' +
+                '<p class="muted proj-imgs__hint">ცარიელი დატოვე თუ გაზომვა არ გაქვს — საიტზე გამოჩნდება „—“.</p>' +
+                '<div class="form-row form-row--3">' +
+                  '<label>0–100<input name="t0_100" value="' + esc(p.t0_100 != null ? p.t0_100 : '') + '" placeholder="მაგ. 4.1" inputmode="decimal"></label>' +
+                  '<label>100–200<input name="t100_200" value="' + esc(p.t100_200 != null ? p.t100_200 : '') + '" placeholder="მაგ. 9.8" inputmode="decimal"></label>' +
+                  '<label>1/4 მილი<input name="quarterMile" value="' + esc(p.quarterMile != null ? p.quarterMile : '') + '" placeholder="მაგ. 12.3" inputmode="decimal"></label>' +
+                '</div>' +
+              '</div>' +
               '<label>რიგი<input type="number" name="sort_order" value="' + (p.sort_order != null ? p.sort_order : 1) + '"></label>' +
               '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:700;color:var(--soft);font-size:13px">შესრულებული სამუშაო</span><button type="button" class="btn btn--sm btn--line" id="addWork">+</button></div><div class="work-list" id="workList">' + workHtml + '</div></div>' +
               '<div class="proj-imgs">' +
@@ -1069,9 +1078,9 @@
           created_at: p.created_at,
           hpStock: hpStockRaw === '' ? null : Number(hpStockRaw),
           hpTuned: hpTunedRaw === '' ? null : Number(hpTunedRaw),
-          t0_100: p.t0_100 != null ? p.t0_100 : null,
-          t100_200: p.t100_200 != null ? p.t100_200 : null,
-          quarterMile: p.quarterMile != null ? p.quarterMile : null
+          t0_100: f.t0_100.value.trim() === '' ? null : f.t0_100.value.trim(),
+          t100_200: f.t100_200.value.trim() === '' ? null : f.t100_200.value.trim(),
+          quarterMile: f.quarterMile.value.trim() === '' ? null : f.quarterMile.value.trim()
         };
         D.saveProject(payload).then(function () {
           toast('შენახულია ✓');
