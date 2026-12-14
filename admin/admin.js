@@ -103,7 +103,10 @@
           '<td><input type="text" class="js-title" value="' + esc(s.title) + '" style="max-width:140px"></td>' +
           '<td><input type="text" class="js-desc" value="' + esc(s.description || '') + '" style="max-width:180px"></td>' +
           '<td><input type="number" class="js-price" value="' + (s.price != null ? s.price : '') + '" placeholder="—"></td>' +
-          '<td><input type="text" class="js-cur" value="' + esc(s.currency || 'GEL') + '" style="max-width:70px"></td>' +
+          '<td><select class="js-cur" style="max-width:110px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:#0a0d18">' +
+            '<option value="GEL"' + ((s.currency || 'GEL') === 'GEL' ? ' selected' : '') + '>ლარი (₾)</option>' +
+            '<option value="USD"' + (s.currency === 'USD' ? ' selected' : '') + '>დოლარი ($)</option>' +
+          '</select></td>' +
           '<td><input type="checkbox" class="js-vis" ' + (s.is_visible ? 'checked' : '') + '></td>' +
           '<td class="row-actions">' +
             '<button type="button" class="btn btn--sm btn--blue js-save">შენახვა</button>' +
