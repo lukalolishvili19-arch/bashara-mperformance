@@ -90,8 +90,12 @@ td input[type="number"],td input[type="text"],.adm-input{width:100%;max-width:12
 }
 .cselect__opt:hover{color:#fff;background:rgba(63,180,255,.12);box-shadow:inset 0 -2px 0 var(--blue)}
 .cselect__opt.is-active{color:var(--blue);background:rgba(63,180,255,.16);box-shadow:inset 3px 0 0 var(--blue)}
-.cselect__list::-webkit-scrollbar{width:8px}
-.cselect__list::-webkit-scrollbar-thumb{background:#3a4566;border-radius:999px}
+.cselect__list{scrollbar-width:thin;scrollbar-color:rgba(63,180,255,.35) transparent}
+.cselect__list::-webkit-scrollbar{width:6px}
+.cselect__list::-webkit-scrollbar-track{background:transparent}
+.cselect__list::-webkit-scrollbar-thumb{background:rgba(63,180,255,.35);border-radius:999px}
+.cselect__list::-webkit-scrollbar-thumb:hover{background:rgba(63,180,255,.55)}
+.cselect__list::-webkit-scrollbar-button{display:none;width:0;height:0}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .pcard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}

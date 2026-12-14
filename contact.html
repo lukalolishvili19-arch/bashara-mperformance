@@ -47,7 +47,19 @@
         <label>გვარი<input name="last" required autocomplete="family-name"></label>
       </div>
       <label>ტელეფონი<input name="phone" type="tel" required autocomplete="tel" placeholder="+995 5__ __ __ __"></label>
-      <label>შენი BMW<select name="model" id="modelSelect" required><option value="">აირჩიეთ თქვენი მოდელი...</option></select></label>
+      <label class="model-field">შენი BMW
+        <select name="model" id="modelSelect" required class="model-select-native" tabindex="-1" aria-hidden="true"><option value="">აირჩიეთ თქვენი მოდელი...</option></select>
+        <div class="pick" id="modelPick">
+          <button type="button" class="pick__btn" id="modelPickBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="pick__val" id="modelPickVal">აირჩიეთ თქვენი მოდელი...</span>
+            <i class="pick__chev" aria-hidden="true"></i>
+          </button>
+          <div class="pick__panel" id="modelPickPanel" hidden>
+            <input type="search" class="pick__search" id="modelPickSearch" placeholder="მოდელის ძებნა..." autocomplete="off">
+            <div class="pick__list" id="modelPickList" role="listbox"></div>
+          </div>
+        </div>
+      </label>
       <fieldset><legend>სერვისები <small>(შეგიძლიათ აირჩიოთ რამდენიმე)</small></legend>
         <div class="checks2">
           <label class="cbox"><input type="checkbox" name="svc" value="ძრავის ტიუნინგი"><span>ძრავის ტიუნინგი</span></label>
