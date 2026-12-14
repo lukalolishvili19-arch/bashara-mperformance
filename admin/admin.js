@@ -110,13 +110,77 @@
     'ნებისმიერი ჩეკის მოგვარება / გაუქმება',
     'ძრავისა და ელექტროობის შემოწმება'
   ];
-  function optionsHtml(options, current) {
+  function cselectHtml(fieldClass, options, current, modClass) {
     var list = options.slice();
     if (current && list.indexOf(current) < 0) list.unshift(current);
-    return list.map(function (o) {
-      return '<option value="' + esc(o) + '"' + (o === current ? ' selected' : '') + '>' + esc(o) + '</option>';
+    var value = current || list[0] || '';
+    var opts = list.map(function (o) {
+      return '<button type="button" class="cselect__opt' + (o === value ? ' is-active' : '') + '" role="option" data-value="' + esc(o) + '">' + esc(o) + '</button>';
     }).join('');
+    return '<div class="cselect ' + fieldClass + (modClass ? ' ' + modClass : '') + '" data-value="' + esc(value) + '">' +
+      '<button type="button" class="cselect__btn" aria-haspopup="listbox" aria-expanded="false">' +
+        '<span class="cselect__val">' + esc(value) + '</span><i class="cselect__chev" aria-hidden="true"></i>' +
+      '</button>' +
+      '<div class="cselect__list" role="listbox">' + opts + '</div>' +
+    '</div>';
   }
+
+  function cselectValue(root, fieldClass) {
+    var el = root.querySelector('.' + fieldClass);
+    return el ? (el.getAttribute('data-value') || '') : '';
+  }
+
+  function closeAllCselects(except) {
+    document.querySelectorAll('.cselect.is-open').forEach(function (el) {
+      if (except && el === except) return;
+      el.classList.remove('is-open');
+      var btn = el.querySelector('.cselect__btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var opt = e.target.closest('.cselect__opt');
+    if (opt) {
+      var box = opt.closest('.cselect');
+      var val = opt.getAttribute('data-value') || '';
+      box.setAttribute('data-value', val);
+      box.querySelector('.cselect__val').textContent = val;
+      box.querySelectorAll('.cselect__opt').forEach(function (o) {
+        o.classList.toggle('is-active', o === opt);
+      });
+      closeAllCselects();
+      e.preventDefault();
+      return;
+    }
+    var btn = e.target.closest('.cselect__btn');
+    if (btn) {
+      var box = btn.closest('.cselect');
+      var open = !box.classList.contains('is-open');
+      closeAllCselects(open ? box : null);
+      box.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var list = box.querySelector('.cselect__list');
+        var rect = btn.getBoundingClientRect();
+        var width = Math.max(rect.width, box.classList.contains('cselect--cur') ? 96 : 180);
+        var top = rect.bottom + 6;
+        var maxH = Math.min(260, window.innerHeight * 0.42);
+        if (top + maxH > window.innerHeight - 8) {
+          top = Math.max(8, rect.top - maxH - 6);
+        }
+        list.style.left = Math.min(rect.left, window.innerWidth - width - 8) + 'px';
+        list.style.top = top + 'px';
+        list.style.width = width + 'px';
+      }
+      e.preventDefault();
+      return;
+    }
+    if (!e.target.closest('.cselect')) closeAllCselects();
+  });
+
+  window.addEventListener('scroll', function () { closeAllCselects(); }, true);
+  window.addEventListener('resize', function () { closeAllCselects(); });
 
   function renderServices() {
     return D.getServices().then(function (list) {
@@ -125,13 +189,10 @@
         var cur = (s.currency === 'USD') ? 'USD' : 'GEL';
         return '<tr data-id="' + esc(s.id) + '">' +
           '<td><input type="number" class="js-order adm-input" value="' + (s.sort_order != null ? s.sort_order : '') + '" style="max-width:70px"></td>' +
-          '<td><select class="js-title adm-select">' + optionsHtml(SERVICE_TITLES, s.title || SERVICE_TITLES[0]) + '</select></td>' +
-          '<td><select class="js-desc adm-select adm-select--wide">' + optionsHtml(SERVICE_DESCRIPTIONS, s.description || SERVICE_DESCRIPTIONS[0]) + '</select></td>' +
+          '<td>' + cselectHtml('js-title', SERVICE_TITLES, s.title || SERVICE_TITLES[0]) + '</td>' +
+          '<td>' + cselectHtml('js-desc', SERVICE_DESCRIPTIONS, s.description || SERVICE_DESCRIPTIONS[0], 'cselect--wide') + '</td>' +
           '<td><input type="number" class="js-price adm-input" value="' + (s.price != null ? s.price : '') + '" placeholder="—"></td>' +
-          '<td><select class="js-cur adm-select adm-select--cur">' +
-            '<option value="GEL"' + (cur === 'GEL' ? ' selected' : '') + '>GEL</option>' +
-            '<option value="USD"' + (cur === 'USD' ? ' selected' : '') + '>USD</option>' +
-          '</select></td>' +
+          '<td>' + cselectHtml('js-cur', ['GEL', 'USD'], cur, 'cselect--cur') + '</td>' +
           '<td><input type="checkbox" class="js-vis" ' + (s.is_visible ? 'checked' : '') + '></td>' +
           '<td class="row-actions">' +
             '<button type="button" class="btn btn--sm btn--blue js-save">შენახვა</button>' +
@@ -142,11 +203,12 @@
   }
 
   document.getElementById('servicesBody').addEventListener('click', function (e) {
+    if (e.target.closest('.cselect')) return;
     var tr = e.target.closest('tr[data-id]');
     if (!tr) return;
     var id = tr.getAttribute('data-id');
     if (e.target.classList.contains('js-del')) {
-      var title = tr.querySelector('.js-title').value || id;
+      var title = cselectValue(tr, 'js-title') || id;
       if (!confirmDel(title)) return;
       D.deleteService(id).then(function () { toast('წაიშალა'); return renderServices(); }).catch(function (err) { toast(err.message, 'err'); });
       return;
@@ -155,10 +217,10 @@
       var priceRaw = tr.querySelector('.js-price').value.trim();
       var payload = {
         id: id,
-        title: tr.querySelector('.js-title').value.trim(),
-        description: tr.querySelector('.js-desc').value.trim(),
+        title: cselectValue(tr, 'js-title').trim(),
+        description: cselectValue(tr, 'js-desc').trim(),
         price: priceRaw === '' ? null : Number(priceRaw),
-        currency: tr.querySelector('.js-cur').value.trim() || 'GEL',
+        currency: cselectValue(tr, 'js-cur').trim() || 'GEL',
         sort_order: Number(tr.querySelector('.js-order').value) || 0,
         is_visible: tr.querySelector('.js-vis').checked
       };
