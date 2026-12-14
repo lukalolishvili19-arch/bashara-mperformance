@@ -83,7 +83,7 @@
   document.querySelectorAll('.navbtn[data-tab]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       document.querySelectorAll('.navbtn[data-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
-      ['prices', 'cars', 'media', 'data'].forEach(function (id) {
+      ['prices', 'cars', 'media'].forEach(function (id) {
         document.getElementById('tab-' + id).classList.toggle('hidden', id !== btn.getAttribute('data-tab'));
       });
     });
@@ -443,41 +443,4 @@
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); });
   });
   drop.addEventListener('drop', function (e) { uploadFiles(e.dataTransfer.files); });
-
-  /* ---------- export / import / reset ---------- */
-  document.getElementById('exportBtn').addEventListener('click', function () {
-    D.exportJson().then(function (text) {
-      var blob = new Blob([text], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'bashara-content.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast('ექსპორტი მზადაა');
-    }).catch(function (err) { toast(err.message, 'err'); });
-  });
-
-  document.getElementById('importInput').addEventListener('change', function () {
-    var file = this.files && this.files[0];
-    this.value = '';
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      D.importJson(String(reader.result)).then(function () {
-        toast('იმპორტი შესრულდა');
-        urlCache = {};
-        return refreshAll();
-      }).catch(function (err) { toast(err.message, 'err'); });
-    };
-    reader.readAsText(file);
-  });
-
-  document.getElementById('resetBtn').addEventListener('click', function () {
-    if (!window.confirm('ლოკალური ცვლილებები და ატვირთული მედია წაიშლება. გავაგრძელოთ?')) return;
-    D.resetLocal().then(function () {
-      toast('აღდგენილია content.json-დან');
-      urlCache = {};
-      return refreshAll();
-    }).catch(function (err) { toast(err.message, 'err'); });
-  });
 })();
